@@ -73,11 +73,9 @@ Useful defaults:
 **Everyday controls:** start/shutdown/force-off, console, snapshots, hardware,
 networks, USB and delete are in the VM table and context menu. Deleting a VM
 asks whether to remove its managed disks. **Delete VM only** keeps the chain,
-snapshots and recovery files (including seamless/3D state); **Delete VM and
+snapshots and recovery files (including seamless state); **Delete VM and
 disks** removes managed disks and that state. Seamless shortcuts are removed
-either way. Experimental 3D host `qemu.conf` changes are not restored by VM
-deletion; use Doctor after all 3D VMs are gone. A paused or suspended guest
-still exposes
+either way. A paused or suspended guest still exposes
 **Console**; opening it wakes the guest first (ACPI wake for a suspended guest,
 resume for a paused one). If a wake fails, v-EMU reports why before showing the
 console.
@@ -305,14 +303,6 @@ OpenSSH and FreeRDP >= 3.26.
 See `docs/WINDOWS-SEAMLESS.md` in the repository for prerequisites and
 recovery.
 
-### 4.7 Experimental Windows 3D (CLI only)
-
-`vemu experimental 3d` is unsupported, SPICE-only and separate from seamless.
-It requires test signing and Secure Boot off, and changes host
-`/etc/libvirt/qemu.conf` with explicit consent. Doctor reports the host-security
-state and can restore it after the 3D VMs are removed. See
-`docs/WINDOWS-3D-PREVIEW.md` in the repository.
-
 ## 5. Networking
 
 ```text
@@ -355,14 +345,13 @@ clipboard bridge: use the TigerVNC menu (`Ctrl+Alt+M`) and VirtioFS for files. T
 stays embedded. Existing windows keep their mode until closed; new windows use
 the new mode. `vemu console <vm> --open` also launches TigerVNC.
 
-**SPICE consoles:** a VM with a SPICE graphics device (experimental 3D/virtio-gpu
-setups) cannot use embedded noVNC. vEMU opens it with `remote-viewer` instead,
-using `--shared --auto-resize=never --spice-disable-usbredir
+**SPICE consoles:** a VM with a SPICE graphics device cannot use embedded
+noVNC. vEMU opens it with `remote-viewer` instead, using
+`--shared --auto-resize=never --spice-disable-usbredir
 --spice-disable-audio`. Install `virt-viewer` (the package that provides
 `remote-viewer`). `vemu console <vm> --open` follows the same path; the viewer
-log is `~/.local/state/vemu/spice-viewer-<vm>.log`. This is not a new supported
-console mode: VNC VMs keep the embedded/TigerVNC choice above. For the separate
-Windows 3D lab preview, see `docs/WINDOWS-3D-PREVIEW.md`.
+log is `~/.local/state/vemu/spice-viewer-<vm>.log`. VNC VMs keep the
+embedded/TigerVNC choice above.
 
 The native toolbar starts hidden so the guest fills the window; press `F9` or
 `Ctrl+Shift+T` to show it. The console **Power** menu keeps only **Start** and
@@ -521,10 +510,9 @@ vemu network leases --network lab-nat
 vemu list
 ```
 
-Known limits: TCG is slow; live snapshots and 3D/GL are not planned for
-0.1/0.2; Windows 3D on virtio-gpu is not a supported feature (the separate
-`docs/WINDOWS-3D-PREVIEW.md` lab experiment is not support for PCIe/VFIO or
-commercial vGPU); Linux clipboard needs
+Known limits: TCG is slow; live snapshots and 3D/GL are not planned; Windows
+3D on virtio-gpu is not a supported feature and does not imply support for
+PCIe/VFIO or commercial vGPU; Linux clipboard needs
 Wayland, `wl-clipboard` and QGA `guest-exec` (X11 is out of scope), so guests
 that block `guest-exec` must use a VirtioFS share; 125%
 does not fit a 1440×900 display; v-EMU is

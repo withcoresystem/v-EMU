@@ -6,7 +6,6 @@ The qcow2 path keeps its original four-step wizard.
 
 from __future__ import annotations
 
-import threading
 from pathlib import Path
 
 from PySide6.QtCore import Qt

@@ -1,4 +1,4 @@
-"""Shared Windows guest control used by seamless mode and future 3D work."""
+"""Shared Windows guest control used by seamless mode."""
 
 from .optimize import (
     OptimizationReport,

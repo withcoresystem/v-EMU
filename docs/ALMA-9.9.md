@@ -1,8 +1,8 @@
 # AlmaLinux 9.9 host notes
 
-**Status: optional installation-test path for the 0.4.0 line. Not a primary tier.**
+**Status: optional installation-test path for the 0.5.0 line. Not a primary tier.**
 AlmaLinux/RHEL 10.3 and Fedora 45 remain primary. 0.3.1 is unchanged; this
-page describes the EL9 helper added on the 0.4.0 development tree.
+page describes the EL9 helper for the Fedora/RHEL-family tree.
 
 AlmaLinux 9.9 still defaults to Python 3.9, and its AppStream FreeRDP is
 2.11.7, while v-EMU needs Python 3.11+ and FreeRDP >= 3.26 for seamless mode.
@@ -21,7 +21,7 @@ cd vEMU
 # Core v-EMU plus Image Builder packages
 ./contrib/setup-el9.sh
 
-# Also build FreeRDP 3.33.1 into /usr/local for seamless mode
+# Also build FreeRDP 3.34.2 into /usr/local for seamless mode
 ./contrib/setup-el9.sh --with-freerdp
 ```
 
@@ -40,7 +40,7 @@ After the first install, log out/in or reboot for group and socket changes.
 
 ## FreeRDP from source
 
-AlmaLinux 9.9 ships FreeRDP 2.11.7, below the RAIL minimum. Build 3.33.1 into
+AlmaLinux 9.9 ships FreeRDP 2.11.7, below the RAIL minimum. Build 3.34.2 into
 `/usr/local` (the distribution package stays untouched):
 
 ```bash
@@ -56,7 +56,7 @@ does not, set `VEMU_XFREERDP=/usr/local/bin/xfreerdp`.
 Check:
 
 ```bash
-xfreerdp /version          # FreeRDP 3.33.1
+xfreerdp /version          # FreeRDP 3.34.2
 vemu seamless status DOMAIN
 ```
 
@@ -83,7 +83,7 @@ EL9/QEMU 10.1 host:
 The tested flow used the `W11-26H2-base` template, a sysprepped Windows 11
 image with Secure Boot and TPM, a `lab-nat` network, and the ProUser account.
 `vemu seamless prepare --username ProUser --ip <guest-ip>` completed, and the
-Notepad RAIL test passed with FreeRDP 3.33.1:
+Notepad RAIL test passed with FreeRDP 3.33.1. The 3.34.2 source build/install also passed on 2026-12-13, and a direct `/app` RAIL smoke test opened a Command Prompt window:
 
 ```text
 Notepad: connected and stayed open (5.0s)
@@ -91,6 +91,24 @@ Notepad: connected and stayed open (5.0s)
 
 This is a lab validation, not a guarantee for every Windows template. Test
 RAIL on the exact template and desktop you plan to use.
+
+## EL10: AlmaLinux 10.3
+
+AlmaLinux 10.3 ships FreeRDP 3.32.2, which already meets the RAIL minimum.
+To test the latest upstream client, use the shared helper through its EL10
+wrapper:
+
+```bash
+./contrib/setup-freerdp-el10.sh --precheck
+./contrib/setup-freerdp-el10.sh
+xfreerdp /version          # FreeRDP 3.34.2
+```
+
+The wrapper calls `setup-freerdp-el9.sh`, which now accepts EL9 and EL10. It
+builds FreeRDP 3.34.2 into `/usr/local`, leaves the distribution 3.32.2 package
+installed, and enables CRB for `ninja-build` and `libxkbfile-devel`. Build,
+install and a direct `/app` RAIL smoke test passed on AlmaLinux 10.3 on
+2026-12-13 under GNOME headless Xwayland.
 
 ## Limits
 
@@ -102,7 +120,18 @@ RAIL on the exact template and desktop you plan to use.
   usual v-EMU packaging and testing.
 - The GUI opens on Alma 9.9; it was also reported to open under WSL3, but that
   is not a supported host tier and KVM/GPU behaviour there is not validated.
-- Experimental 3D remains out of scope for the EL9 tier.
 
-See [`WINDOWS-SEAMLESS.md`](WINDOWS-SEAMLESS.md) for seamless details. The
-full internal test record is kept with the maintainer.
+See [`WINDOWS-SEAMLESS.md`](WINDOWS-SEAMLESS.md) for seamless details.
+
+## 0.5.0 installation and idempotence
+
+The 0.5.0 tree was installed twice on both ALMA hosts:
+
+- AlmaLinux 9.9 via `contrib/setup-el9.sh` from the 0.5.0 source archive;
+- AlmaLinux 10.3 via the 0.5.0 `.run` installer, upgrading from 0.3.1.
+
+Both second runs exited successfully and left `vemu 0.5.0`, firmware `1.1`,
+one active `vemud`, one service unit and one firmware set. The EL9 first run
+installed Python 3.11 and the required host packages; later runs reused them.
+`vemu doctor --json` reported `ok: true` on both hosts (the optional
+aarch64/riscv64 TCG packages were absent).

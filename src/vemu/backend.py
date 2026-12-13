@@ -611,9 +611,6 @@ class LibvirtBackend:
                 f"Cannot set autostart for '{name}': {exc}"
             ) from exc
 
-    def disk_paths(self, name: str) -> list[str]:
-        return self.info(name).disks
-
     def console_info(self, name: str) -> dict[str, object]:
         domain = self.domain(name)
         state = STATE_NAMES.get(domain.state()[0], "unknown")

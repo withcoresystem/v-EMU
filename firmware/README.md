@@ -7,9 +7,8 @@ Custom firmware for **newly created** EFI VMs (x64, aarch64, riscv64):
 - default resolution **1280×800** (higher modes are available);
 - new x64 UEFI VMs have **Secure Boot enabled by default**, with a dual-CA
   2011+2023 VARS template and a wizard checkbox for unsigned ISOs;
-- TPM 2.0 enabled for x64, aarch64 and riscv64 (the VM boots with or without a
-  TPM; RISC-V with a TPM has booted a distro, but guest visibility should be
-  verified);
+- TPM 2.0 enabled for x64 and aarch64; riscv64 does not initialize TPM2 in
+  practice;
 - EDK II/OVMF BSD-2-Clause-Patent license and original copyrights preserved.
 
 VMs created before the firmware update keep their existing firmware/NVRAM.
@@ -18,7 +17,7 @@ receive fixes when `setup.sh` is run again; no VM recreation is required.
 
 ## Version
 
-Current platform/firmware version: **1.0**, stored in `firmware/VERSION` and
+Current platform/firmware version: **1.1**, stored in `firmware/VERSION` and
 installed as `/usr/share/vemu/firmware/VERSION`.
 
 This version is **independent** of the v-EMU application release (`0.x.y`).
@@ -33,7 +32,8 @@ features instead of repeating a firmware build.
 
 ## Source and licenses
 
-- EDK II: `https://github.com/tianocore/edk2`, commit `5a52bd1`.
+- EDK II: `https://github.com/tianocore/edk2`, tag `edk2-stable202611`,
+  commit `556dcfb466e9f05affeaff881d738807f8156d3c`.
 - Built from `ArmVirtPkg/ArmVirtQemu.dsc`, `OvmfPkg/OvmfPkgX64.dsc` and
   `OvmfPkg/RiscVVirt/RiscVVirtQemu.dsc`.
 - License: BSD-2-Clause-Patent. OpenSSL (CryptoPkg): Apache-2.0.
@@ -68,7 +68,7 @@ images:
 
 Requirements: `git`, `gcc`, `aarch64-linux-gnu-gcc`,
 `riscv64-linux-gnu-gcc`, `nasm`, `iasl`, `python3`, `xz`, and a **clean** EDK2
-source tree at commit `5a52bd1` with submodules initialized.
+source tree at tag `edk2-stable202611` with submodules initialized.
 
 ```bash
 EDK2_DIR=$HOME/edk2 ./firmware/build.sh
@@ -95,9 +95,9 @@ The patch makes these changes:
   TPM TIS at `0x0C000000`. Without this patch, aarch64 with
   `TPM2_ENABLE=TRUE` aborts in `Tcg2ConfigPei` with FAR `0xC000000`.
 
-All three architectures use `-D TPM2_CONFIG_ENABLE=TRUE`; riscv64 also uses
-`-D TPM2_ENABLE=TRUE` (firmware-level TPM support; a VM with a TPM has booted,
-but guest visibility should be verified).
+All three architectures use `-D TPM2_CONFIG_ENABLE=TRUE`. TPM2 is validated
+on x64 and aarch64. The riscv64 build accepts `-D TPM2_ENABLE=TRUE` but does
+not initialize TPM2 in practice; do not advertise riscv64 TPM support.
 
 ## Integration
 
@@ -124,14 +124,13 @@ user's machine. Re-running it is idempotent.
 
 - Logo displays at 1280×800, centered, on all three architectures.
 - Boot manager shows **v-EMU**.
-- TPM 2.0 is present in firmware (x64/aarch64 verified; riscv64 is
-  firmware-level and supports boot-to-firmware). **Boot to firmware** opens the
-  menu with or without a TPM.
+- TPM 2.0 is initialized on x64 and aarch64. riscv64 accepts the firmware
+  flags but does not initialize TPM2. **Boot to firmware** opens the menu with
+  or without a TPM.
 - NVMe and USB ISO boot paths still work.
 - Existing VMs and the libvirt fallback are unchanged.
 - RISC-V: firmware boots to the UEFI Shell and boot-to-firmware opens v-EMU
-  Setup with a TPM. **OpenSUSE Tumbleweed RISC-V and Ubuntu-RISCV have
-  booted**, slower than aarch64; VMs with a TPM have booted, but guest
-  visibility should be verified.
+  Setup with a TPM device attached. OpenSUSE Tumbleweed RISC-V and Ubuntu-RISCV
+  have booted, slower than aarch64; the guest sees no TPM2 device.
 - `./setup.sh --precheck` checks the host/firmware; `--standard`/`--full`
   verify installed files and pflash sizes (`--standard` checks x64 only).

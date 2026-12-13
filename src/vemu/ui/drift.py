@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
-    QVBoxLayout,
 )
 
 from ..errors import VemuError

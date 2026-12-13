@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# AlmaLinux/RHEL 9-family host setup for v-EMU (0.4.0 development path).
+# AlmaLinux/RHEL 9-family host setup for v-EMU (0.5.0).
 #
 # The main setup.sh and the .run release artifact target Fedora 45 and the
-# RHEL-family 10.3 baseline. This helper adds the EL9 bootstrap that the 0.4.0
-# tree does not have yet, then calls the same setup.sh:
+# RHEL-family 10.3 baseline. This helper adds the EL9 bootstrap, then calls
+# the same setup.sh:
 #
 #   - install Python 3.11 (Alma/RHEL 9 still defaults to Python 3.9);
 #   - enable CRB and install libvirt-devel + python3.11-devel;
 #   - install libvirt-python for the system Python used by vemud;
 #   - install image-builder/osbuild for the Image Builder page;
-#   - optionally build FreeRDP 3.33.1 from source for seamless mode.
+#   - optionally build FreeRDP 3.34.2 from source for seamless mode.
 #
 # It does not modify setup.sh, setup.run or the release tree. This is a contrib
-# helper for EL9, tested on AlmaLinux 9.9. Alma 9.9 is an optional installation-test path, not a primary host;
-# see docs/design/alma-9.9-spike.md.
+# helper for EL9, tested on AlmaLinux 9.9. Alma 9.9 is an optional
+# installation-test path, not a primary host; see docs/ALMA-9.9.md.
 #
 # Usage:
 #   ./contrib/setup-el9.sh --precheck
@@ -36,7 +36,7 @@ Usage:
   ./contrib/setup-el9.sh --precheck
   ./contrib/setup-el9.sh                 Install core v-EMU (standard)
   ./contrib/setup-el9.sh --full          Also install aarch64/riscv64 TCG
-  ./contrib/setup-el9.sh --with-freerdp   Build FreeRDP 3.33.1 after setup
+  ./contrib/setup-el9.sh --with-freerdp   Build FreeRDP 3.34.2 after setup
   ./contrib/setup-el9.sh --uninstall     Remove v-EMU, keep user data
   ./contrib/setup-el9.sh --no-image-builder
                                          Skip image-builder/osbuild packages

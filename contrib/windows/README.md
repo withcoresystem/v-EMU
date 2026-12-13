@@ -13,10 +13,8 @@ so the product path does not fork the profile data.
 
 The script is inspired by common VDI optimization practice, including the
 Omnissa Horizon OS Optimization Tool. No Omnissa code or template is bundled;
-the profiles were written from the functional settings and are maintained in
-this directory. See [`docs/MANUAL.md`](../../docs/MANUAL.md) and
-[`docs/WINDOWS-SEAMLESS.md`](../../docs/WINDOWS-SEAMLESS.md) for the supported
-product paths.
+the profiles were written from the functional settings and reviewed against
+the supported seamless flow in [`docs/WINDOWS-SEAMLESS.md`](../../docs/WINDOWS-SEAMLESS.md).
 
 ## Requirements
 
@@ -79,7 +77,7 @@ The script refuses to disable:
 - VirtioFS/Virtio FS (`WinFsp`, `viofs`, `VirtioFsSvc`);
 - USB controllers/services and SPICE;
 - balloon (`BalloonService`);
-- `vgpusrv`/`VioGpu*` (vgpu3d);
+- `VioGpu*` (virtio-gpu);
 - OpenSSH (`sshd`);
 - core RPC, device installation, power, audio, printing, RDP, SMB, firewall,
   Defender, BitLocker and Windows Update services.

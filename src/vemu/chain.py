@@ -26,7 +26,6 @@ import os
 import re
 import shutil
 import subprocess
-import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +38,6 @@ from .errors import (
     ValidationError,
     VemuError,
 )
-from .lowprio import qemu_convert_command
 
 CHAIN_FILE = "chain.json"
 COMMIT_JOURNAL = "commit.json"
@@ -390,15 +388,6 @@ class MultiDiskChain:
 
     def first_layer(self) -> Layer | None:
         return self._only_disk().first_layer()
-
-    def disk_for_path(self, path: str | Path) -> Chain:
-        resolved = _resolved(path)
-        for disk in self.disks.values():
-            if _resolved(disk.base) == resolved or any(
-                _resolved(layer.path) == resolved for layer in disk.layers
-            ):
-                return disk
-        raise NotFound(f"Disk path '{path}' is not part of this chain.")
 
     def active_set(self) -> str | None:
         active = {disk.active for disk in self.disks.values()}
@@ -1009,40 +998,6 @@ class ChainManager:
             return int(data.get("actual-size", 0))
         except (ExternalCommandError, ValueError, TypeError, KeyError):
             return 0
-
-    def _measure_image(self, path: Path) -> int:
-        result = self._run(
-            "measure", "-O", "qcow2", str(path), check=False
-        )
-        if result.returncode != 0:
-            raise ExternalCommandError(
-                " ".join([self.qemu_img, "measure", "-O", "qcow2", str(path)]),
-                result.returncode,
-                result.stderr or result.stdout,
-            )
-        match = re.search(r"required size:\s*(\d+)", result.stdout)
-        if match is None:
-            raise ValidationError(
-                f"Could not parse the qemu-img measure output for {path}."
-            )
-        return int(match.group(1))
-
-    def _convert_image(self, source: Path, dest: Path) -> None:
-        command = qemu_convert_command(
-            self.qemu_img, str(source), str(dest)
-        )
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            raise ExternalCommandError(
-                " ".join(command),
-                result.returncode,
-                result.stderr or result.stdout,
-            )
 
     @staticmethod
     def _active_path(disk: Chain) -> list[Layer]:

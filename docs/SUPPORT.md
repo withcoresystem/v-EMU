@@ -4,10 +4,10 @@ v-EMU is a **single-host, lab-first desktop application**. This page defines
 what “supported” means, which hosts are tested, and what users can expect from
 issues and releases.
 
-> **0.4.0 narrows host support to Fedora and RHEL-family 10.3.** It adds no
+> **0.5.0 supports Fedora and RHEL-family 10.3.** It adds no
 > new VM, guest or UI features. Debian/Ubuntu, openSUSE/SUSE and Arch-family
 > users must stay on the broad **0.3.1** release, available on the public
-> `maint/0.3` branch and the `v0.3.1` tag. Do not upgrade those hosts to 0.4.0.
+> `maint/0.3` branch and the `v0.3.1` tag. Do not upgrade those hosts to 0.5.0.
 
 ## 1. Support tiers
 
@@ -21,7 +21,7 @@ issues and releases.
 
 Image Builder is supported on these hosts. Seamless mode uses FreeRDP >= 3.26
 from the distribution where available. SELinux is the supported host security
-layer; AppArmor-specific detection and repair were removed in 0.4.0.
+layer; AppArmor-specific detection and repair were removed when host support narrowed.
 
 ### Optional EL9 installation-test path
 
@@ -29,15 +29,15 @@ AlmaLinux 9.9 is RHEL-family but late in its lifecycle. It is **not a primary
 tier**. Installation and feature smoke tests use `contrib/setup-el9.sh`; the
 helper installs Python 3.11, CRB, `libvirt-devel`, the system
 `libvirt-python` binding and Image Builder packages, then calls the unchanged
-`setup.sh`. Seamless mode needs `contrib/setup-freerdp-el9.sh` (FreeRDP 3.33.1)
+`setup.sh`. Seamless mode needs `contrib/setup-freerdp-el9.sh` (FreeRDP 3.34.2); the EL10 wrapper is `contrib/setup-freerdp-el10.sh`
 and was validated with a Notepad RAIL test. Treat EL9 as best-effort.
 
 ### Removed host families
 
 Debian/Ubuntu, openSUSE/SUSE and Arch-family hosts are **not supported** in
-0.4.0. They remain supported in the broad 0.3.1 release on the public
+0.5.0. They remain supported in the broad 0.3.1 release on the public
 [`maint/0.3`](https://github.com/withcoresystem/v-EMU/tree/maint/0.3) branch;
-pin the `v0.3.1` tag and do not upgrade those hosts to 0.4.0. This is a
+pin the `v0.3.1` tag and do not upgrade those hosts to 0.5.0. This is a
 host-support change only; guest OS support in the VM wizard and templates is
 unchanged.
 
@@ -45,10 +45,10 @@ unchanged.
 
 | Host | Seamless mode |
 | --- | --- |
-| Fedora 45 | Full validation with FreeRDP 3.33.1 |
+| Fedora 45 | Full validation baseline with FreeRDP 3.33.1; 3.34.2 RAIL, clipboard both ways, audio and a single resize validated on KDE Wayland (2026-12-12) |
 | AlmaLinux 10.3 | RAIL core and input validated with FreeRDP 3.32.2 from AppStream |
 | RHEL 10.3 | RAIL validated with FreeRDP 3.32.2 from AppStream on KDE Plasma Wayland through Xwayland |
-| AlmaLinux 9.9 | Contrib build with FreeRDP 3.33.1; Notepad RAIL validated |
+| AlmaLinux 9.9 | Contrib build with FreeRDP 3.34.2; direct `/app` RAIL smoke passed, full vEMU helper test pending |
 
 ## 2. Host support is not guest support
 
@@ -81,11 +81,8 @@ not support:
 - 3D acceleration as a supported feature, commercial vGPU/GPU partitioning
   (NVIDIA vGPU, AMD MxGPU, Intel GVT-g, GPU-P, SR-IOV, DDA), or managed
   PCIe/VFIO passthrough; a VM with a manually added PCI/mediated/SCSI hostdev is
-  detected as read-only **External (VFIO)**. The Windows 3D preview is a
-  separate 0.4.0 CLI-only experiment (test signing, Secure Boot off,
-  SPICE-only, Experimental settings toggle), not support for passthrough or
-  commercial vGPU. See
-  [`WINDOWS-3D-PREVIEW.md`](WINDOWS-3D-PREVIEW.md);
+  detected as read-only **External (VFIO)**. The 0.3.0 experimental CLI helper
+  was removed in 0.5.0; 3D acceleration is a permanent non-goal;
 - remote access, multi-user operation or a web UI;
 - clustering, live migration or HA;
 - macOS guests;
@@ -110,7 +107,7 @@ in the README.
 - Releases are ad-hoc, not nightly or time-boxed.
 - The current `main` and latest tagged release are the supported versions.
 - The broad 0.3.1 release is kept on `maint/0.3` for old host families; it is
-  not the 0.4.0 support target.
+  not the 0.5.0 support target.
 - Source users install with `./setup.sh --standard`; the `.run` installer is
   published on GitHub Releases.
 - A release is not automatically “stable”. Host support and known limitations

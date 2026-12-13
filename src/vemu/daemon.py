@@ -7,7 +7,7 @@ domain definitions. Clients connect through ``/run/vemu/vemud.sock``.
 Protocol: one JSON object per line.
 
     -> {"id": 1, "method": "ping", "params": {}}
-    <- {"id": 1, "result": {"pong": true, "version": "0.4.0"}}
+    <- {"id": 1, "result": {"pong": true, "version": "0.5.0"}}
 
 This is intentionally small and dependency-free so it can be audited easily.
 """
@@ -34,7 +34,6 @@ from typing import Any
 
 from . import __version__
 from . import diagnose
-from . import experimental3d
 from .chain import ChainManager
 from .errors import Conflict, ValidationError, VemuError
 from . import service
@@ -66,7 +65,6 @@ READ_ONLY_METHODS = {
     "vm.seamless_state",
     "vm.seamless_apps",
     "vm.seamless_refresh_apps",
-    "experimental3d.status",
     "shares.list",
     "vm.xml",
     "console.info",
@@ -518,59 +516,6 @@ class VemuDaemon:
             model=str(params.get("model", "qxl")),
             uri=self.uri,
         )
-
-    # ------------------------------------------------------- experimental 3D
-
-    def m_experimental3d_status(
-        self, params: dict[str, Any]
-    ) -> dict[str, Any]:
-        return experimental3d.status(
-            _require(params, "domain"),
-            state_dir=params.get("state_dir") or None,
-            seamless_state_dir=params.get("seamless_state_dir") or None,
-            uri=self.uri,
-        )
-
-    def m_experimental3d_enable(
-        self, params: dict[str, Any]
-    ) -> dict[str, Any]:
-        return experimental3d.enable(
-            _require(params, "domain"),
-            _require(params, "username"),
-            state_dir=params.get("state_dir") or None,
-            seamless_state_dir=params.get("seamless_state_dir") or None,
-            seamless_shortcut_dir=params.get("seamless_shortcut_dir") or None,
-            uri=self.uri,
-            accept_host_security_change=bool(
-                params.get("accept_host_security_change", False)
-            ),
-            assume_yes=bool(params.get("assume_yes", False)),
-            dry_run=bool(params.get("dry_run", False)),
-            keep_broken=bool(params.get("keep_broken", False)),
-        )
-
-    def m_experimental3d_revert(
-        self, params: dict[str, Any]
-    ) -> dict[str, Any]:
-        return experimental3d.revert(
-            _require(params, "domain"),
-            state_dir=params.get("state_dir") or None,
-            uri=self.uri,
-        )
-
-    def m_experimental3d_repair(
-        self, params: dict[str, Any]
-    ) -> dict[str, Any]:
-        return experimental3d.repair(
-            _require(params, "domain"),
-            state_dir=params.get("state_dir") or None,
-            uri=self.uri,
-        )
-
-    def m_experimental3d_restore_host(
-        self, _params: dict[str, Any]
-    ) -> dict[str, Any]:
-        return experimental3d.restore_host_security(uri=self.uri)
 
     def m_serial_info(self, params: dict[str, Any]) -> dict[str, Any]:
         return service.serial_info(

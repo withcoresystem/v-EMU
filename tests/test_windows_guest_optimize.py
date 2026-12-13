@@ -14,10 +14,8 @@ SCRIPT = ROOT / "contrib" / "windows" / "vemu-guest-optimize.ps1"
 
 PROTECTED = {
     "QEMU-GA",
-    "vgpusrv",
     "VioGpuSrv",
     "VioGpuDod",
-    "VioGpu3D",
     "BalloonService",
     "WinFsp",
     "viofs",

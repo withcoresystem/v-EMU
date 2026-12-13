@@ -200,10 +200,16 @@ for unit in virtlogd.socket virtlockd.socket; do
 done
 service_failures=()
 for unit in "${units[@]}"; do
-    if ! sudo systemctl is-enabled "$unit" >/dev/null 2>&1; then
+    socket=""
+    if [[ "$unit" == *.service ]]; then
+        socket="${unit%.service}.socket"
+    fi
+    if ! sudo systemctl is-enabled "$unit" >/dev/null 2>&1 && \
+       { [[ -z "$socket" ]] || ! sudo systemctl is-enabled "$socket" >/dev/null 2>&1; }; then
         sudo systemctl enable "$unit" >>"$LOG" 2>&1 || service_failures+=("$unit not enabled")
     fi
-    if ! sudo systemctl is-active "$unit" >/dev/null 2>&1; then
+    if ! sudo systemctl is-active "$unit" >/dev/null 2>&1 && \
+       { [[ -z "$socket" ]] || ! sudo systemctl is-active "$socket" >/dev/null 2>&1; }; then
         # Socket units may only become active at boot; report but keep going.
         service_failures+=("$unit not active yet")
     fi

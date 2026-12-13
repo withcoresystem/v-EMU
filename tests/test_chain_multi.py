@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from vemu.chain import ChainManager, SnapshotSet, find_orphan_layers
-from vemu.errors import Conflict, ValidationError
+from vemu.errors import ValidationError
 
 QEMU_IMG = shutil.which("qemu-img")
 QEMU_IO = shutil.which("qemu-io")

@@ -127,7 +127,6 @@ from .storage import (
 )
 from .template import (
     TEMPLATE_FILE,
-    TEMPLATE_OS_FAMILIES,
     Template,
     list_templates,
     normalize_os_family,
@@ -547,13 +546,11 @@ def domain_delete(
     shortcut_dir: str | Path | None = None,
     uri: str = "qemu:///system",
 ) -> dict[str, Any]:
-    """Undefine a VM and clean the host-side seamless/3D artifacts.
+    """Undefine a VM and clean the host-side seamless artifacts.
 
     ``delete_storage=False`` keeps disks, state and recovery files but removes
     published shortcuts and stops the RAIL supervisor. ``delete_storage=True``
-    also purges seamless/3D state, keys and keyring entries. The experimental
-    3D host-wide qemu.conf change is never restored automatically; it is
-    reported as a warning.
+    also purges seamless state, keys and keyring entries.
     """
     with LibvirtBackend(uri) as backend:
         info = _require_writable(backend, domain)
@@ -2853,7 +2850,6 @@ def _internal_snapshot_plan(
             order[-1] if order else "",
         )
         parent_id = layer_ids.get(current_parent, "base") if current_parent else "base"
-        active_id = f"{len(layers) + 1:04d}"
         layers.append(
             {
                 "source": current_source,
@@ -5105,8 +5101,8 @@ def vm_create_from_iso(
             )
         elif arch == "riscv64":
             warnings.append(
-                "TPM 2.0 is initialized by the v-EMU riscv64 firmware; verify the "
-                "guest sees it (/sys/class/tpm or Device Manager)."
+                "TPM 2.0 is not initialized by the v-EMU riscv64 firmware; "
+                "do not rely on it for BitLocker or measured boot."
             )
         else:
             warnings.append(
@@ -5797,7 +5793,7 @@ def vm_seamless_prepare(
                 f"Seamless mode requires QXL/VGA, but '{domain}' uses "
                 f"video '{video or 'unknown'}'. Stop the VM, run "
                 f"'vemu seamless video {domain} --model qxl', then start it "
-                "again. Do not use the experimental 3D driver with RemoteApp."
+                "again."
             )
         manifest: dict[str, Any] | None = None
         if snapshot:
@@ -6023,18 +6019,8 @@ def _cleanup_deleted_host_state(
             "removed_files": removed_files,
         }
 
-    try:
-        from . import experimental3d
-
-        experimental = experimental3d.cleanup_deleted(
-            domain, purge_state=purge_state
-        )
-    except VemuError as exc:
-        experimental = {"warnings": [str(exc)]}
-    warnings.extend(str(item) for item in experimental.get("warnings") or [])
     return {
         "seamless": seamless,
-        "experimental3d": experimental,
         "supervisor_stopped": supervisor_stopped,
         "seeds_stopped": seeds_stopped,
         "warnings": warnings,

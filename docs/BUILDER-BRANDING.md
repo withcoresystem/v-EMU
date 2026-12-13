@@ -12,7 +12,7 @@ the defaults below.
 - Installer ISO only; qcow2 images are not branded.
 - Supported bases: Fedora and RHEL-family Anaconda GTK ISOs with Plymouth
   `two-step`.
-- Only Fedora and RHEL-family 10.3 hosts are supported in 0.4.0; removed host
+- Only Fedora and RHEL-family 10.3 hosts are supported in 0.5.0; removed host
   families use the 0.3.1 broad release on `maint/0.3`.
 - The base boot chain and Secure Boot signatures are never modified.
 

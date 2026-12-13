@@ -13,12 +13,12 @@ and lab definitions live in one place, with a CLI for the same operations.
 v-EMU is maintained by **Tran Trung Truc** at **CORESYSTEM VN** —
 [coresystem.vn](https://coresystem.vn).
 
-> **Status:** 0.4.0 host-support narrowing release. Fedora 45 and
-> Alma/RHEL-family 10.3 are the only supported hosts; no new VM, guest,
-> console, seamless or 3D features are added. Debian/Ubuntu, openSUSE/SUSE and
+> **Status:** 0.5.0 maintenance, security and scope-reduction release.
+> Fedora 45 and Alma/RHEL-family 10.3 are the supported hosts. The
+> experimental 3D helper is removed, EDK2 stable2611 firmware is included and
+> FreeRDP 3.34.2 is the validated client. Debian/Ubuntu, openSUSE/SUSE and
 > Arch-family users should stay on the **0.3.1 broad release**, published on
-> the public `maint/0.3` branch and the `v0.3.1` tag. Do not upgrade those hosts
-> to 0.4.0.
+> the public `maint/0.3` branch and the `v0.3.1` tag.
 
 ## What v-EMU does
 
@@ -79,15 +79,6 @@ v-EMU is maintained by **Tran Trung Truc** at **CORESYSTEM VN** —
 - Root `vemud` daemon on a local Unix socket; no telemetry or TCP listener.
 - Doctor checks for KVM, tools, firmware, storage, SELinux and USB.
 - VM delete cleans host shortcuts/icons, supervisor state and keyring entries.
-- Doctor reports experimental 3D host security and can restore `qemu.conf`.
-
-### Experimental Windows 3D (CLI only)
-
-`vemu experimental 3d` is a separate, unsupported experiment for a virtio-gpu
-3D Windows guest. It is **console/SPICE-only**, requires test signing and Secure
-Boot off, and changes host `/etc/libvirt/qemu.conf` with explicit consent. It
-is not a path for RDP, RemoteApp or seamless mode. See
-[`docs/WINDOWS-3D-PREVIEW.md`](docs/WINDOWS-3D-PREVIEW.md).
 
 ## Host support
 
@@ -98,14 +89,14 @@ is not a path for RDP, RemoteApp or seamless mode. See
 | RHEL 10.3 | Primary, full feature |
 | AlmaLinux 9.9 | Optional EL9 installation-test path via `contrib/setup-el9.sh`; not a primary tier |
 
-Fedora/RHEL-family 10.3 is the only supported host family in 0.4.0. The
+Fedora/RHEL-family 10.3 is the only supported host family in 0.5.0. The
 Debian/Ubuntu, openSUSE/SUSE and Arch paths were removed from this tree.
 
 **Users of the removed host families must stay on 0.3.1.** The broad 0.3.1
 release remains available on the public [`maint/0.3`](https://github.com/withcoresystem/v-EMU/tree/maint/0.3)
 branch and the `v0.3.1` tag, including its Debian/Ubuntu, openSUSE/SUSE and
-Arch host support. Do not upgrade those hosts to 0.4.0; no further host fixes
-are planned there.
+Arch host support. Do not upgrade those hosts to 0.4.0 or 0.5.0; no further host
+fixes are planned there.
 
 Guest OS support in the VM wizard and templates is unchanged. AlmaLinux 9.9 is
 RHEL-family but late in its lifecycle; it is an optional installation-test path
@@ -163,50 +154,22 @@ vemu ui
 Create lab storage and a NAT network from the first-run wizard, or from
 **Storage** and **Networks**. Then use **Virtual machines → New VM**.
 
-## Roadmap
+## Release 0.5.0
 
-The roadmap is directional, not a release promise.
+0.5.0 is a maintenance, security and scope-reduction release.
 
-### 0.5.0 — planned focus
+- The experimental Windows 3D helper, CLI group, Settings gate, host-security
+  restore action and 3D documentation are removed. 3D acceleration remains a
+  permanent non-goal.
+- EDK2 stable2611 firmware is included for x64, Secure Boot, aarch64 and
+  riscv64.
+- FreeRDP 3.34.2 is validated for seamless mode; the EL9/EL10 source build
+  remains optional.
+- RAIL lifecycle, clipboard, resize, shortcut and supervisor recovery paths are
+  validated on the W11-26H2 template.
+- There is no roadmap for a later release.
 
-- **Bug fixes** — triage 0.4.x regressions and user-reported issues on Fedora
-  45 and Alma/RHEL-family 10.3, prioritizing VM lifecycle, console, storage,
-  networking and seamless recovery.
-- **UI/UX improvements** — cleaner everyday workflows, error and empty states,
-  dialog consistency, keyboard navigation and accessibility; no new VM, guest
-  or host features.
-- **CLI autocomplete** — shell completion for the `vemu` command tree,
-  including domains, storage roles, networks and common flags, starting with
-  bash and zsh.
-
-0.5.0 does not re-open the removed host families; those users stay on the 0.3.1
-broad release.
-
-## 0.4.0 — host-support narrowing
-
-- Fedora 45 and Alma/RHEL-family 10.3 are the only supported hosts.
-- Debian/Ubuntu, openSUSE/SUSE and Arch host paths, docs and tests are removed
-  from this tree.
-- `setup.sh` is a single dnf path; AlmaLinux 9.9 uses `contrib/setup-el9.sh`.
-- Image Builder follows the host scope; the separate host-family disable gate
-  and AppArmor host detection are removed.
-- No new VM, guest, console, seamless or 3D features.
-- The broad 0.3.1 release stays on `maint/0.3` for the removed host families.
-
-## 0.3.1 patch
-
-- The **Delete VM** dialog is short and context-aware: it only warns when the
-  VM is running and explains the two storage choices.
-- The in-app Guide now documents seamless/3D host-state cleanup during delete.
-- No runtime feature changes; this is a small UI/docs patch on the 0.3.0 base.
-
-## 0.3.0 highlights
-
-- Windows seamless mode with pause and pre-seamless restore.
-- Active-chain compaction and host-space reclamation.
-- VM delete cleanup for shortcuts, host state and keyring entries.
-- Doctor host-security status and guarded 3D qemu.conf restore.
-- Experimental Windows 3D remains CLI-only and unsupported.
+See [`docs/release-notes/v0.5.0.md`](docs/release-notes/v0.5.0.md).
 
 ## Documentation
 
@@ -218,13 +181,12 @@ broad release.
 | [`docs/GRAPHICS.md`](docs/GRAPHICS.md) | Video models, sleep/resume and guest trade-offs |
 | [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | Concise in-app guide |
 | [`docs/WINDOWS-SEAMLESS.md`](docs/WINDOWS-SEAMLESS.md) | Seamless prepare, program management, pause, remove and recovery |
-| [`docs/WINDOWS-3D-PREVIEW.md`](docs/WINDOWS-3D-PREVIEW.md) | Experimental Windows 3D: prerequisites, risks and rollback |
 | [`docs/SUPPORT.md`](docs/SUPPORT.md) | Host matrix, support policy and removed host families |
 | [`docs/ALMA-9.9.md`](docs/ALMA-9.9.md) | Optional EL9 installation-test helper and FreeRDP source build |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | Public `.run` build, clean-host test and GitHub release process |
+| [`docs/release-notes/v0.5.0.md`](docs/release-notes/v0.5.0.md) | 0.5.0 maintenance, firmware and scope notes |
 | [`docs/release-notes/v0.4.0.md`](docs/release-notes/v0.4.0.md) | 0.4.0 host-support narrowing notes |
-| [`docs/release-notes/v0.3.1.md`](docs/release-notes/v0.3.1.md) | 0.3.1 patch notes |
-| [`docs/release-notes/v0.3.0.md`](docs/release-notes/v0.3.0.md) | 0.3.0 release notes and validation |
+| [`docs/release-notes/v0.3.1.md`](docs/release-notes/v0.3.1.md) | 0.3.1 broad-host patch notes |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Issues, pull requests and scope |
 | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting and trust model |
 | [`CREDITS.md`](CREDITS.md) | Maintainer, organization and upstream credit |
@@ -234,9 +196,9 @@ broad release.
 
 - multi-host cluster, scheduler, HA or live migration;
 - remote/web multi-user operation or a remote thick client;
-- supported 3D acceleration, commercial vGPU/GPU partitioning, or managed
-  PCIe/VFIO passthrough. The Windows 3D preview is a separate CLI experiment,
-  not support for passthrough or commercial vGPU;
+- 3D acceleration, commercial vGPU/GPU partitioning, or managed PCIe/VFIO
+  passthrough. The 0.3.0 experimental helper was removed in 0.5.0; 3D
+  acceleration is a permanent non-goal;
 - macOS guests;
 - live snapshots (snapshots are offline, chain-based);
 - X11 guest clipboard/integration;

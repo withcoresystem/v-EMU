@@ -6,7 +6,7 @@
 .DESCRIPTION
     This is a guest-side helper, not part of the v-EMU host service. It never
     disables v-EMU plumbing (QEMU guest agent, virtio-serial, VirtioFS/WinFsp,
-    USB, SPICE, balloon, vgpu3d) and it keeps Defender, the firewall, BitLocker,
+    USB, SPICE, balloon, virtio-gpu) and it keeps Defender, the firewall, BitLocker,
     Windows Update and the Store enabled.
 
     Profiles:
@@ -238,7 +238,7 @@ function Invoke-PowerCfg {
 
 function Get-FeatureState {
     $state = [ordered]@{}
-    foreach ($name in @('QEMU-GA', 'vgpusrv', 'VioGpuSrv', 'VioGpuDod', 'BalloonService', 'WinFsp', 'viofs', 'VirtioFsSvc', 'vioserial', 'sshd')) {
+    foreach ($name in @('QEMU-GA', 'VioGpuSrv', 'VioGpuDod', 'BalloonService', 'WinFsp', 'viofs', 'VirtioFsSvc', 'vioserial', 'sshd')) {
         $service = Get-Service -Name $name -ErrorAction SilentlyContinue
         if ($null -ne $service) {
             $state[$name] = [string]$service.Status
@@ -248,7 +248,7 @@ function Get-FeatureState {
     }
     try {
         $display = @(Get-PnpDevice -Class Display -ErrorAction SilentlyContinue |
-            Where-Object { $_.FriendlyName -match 'vgpu|VirtIO' } |
+            Where-Object { $_.FriendlyName -match 'VirtIO' } |
             ForEach-Object { "$($_.FriendlyName):$($_.Status)" })
         $state['Display'] = ($display -join '; ')
     } catch {

@@ -38,12 +38,12 @@ class FirmwareTests(unittest.TestCase):
 
         repo = Path(__file__).resolve().parents[1] / "firmware"
         self.assertEqual(
-            (repo / "VERSION").read_text(encoding="utf-8").strip(), "1.0"
+            (repo / "VERSION").read_text(encoding="utf-8").strip(), "1.1"
         )
         with mock.patch.dict(
             os.environ, {"VEMU_FIRMWARE_DIR": str(repo)}
         ):
-            self.assertEqual(firmware_version(), "1.0")
+            self.assertEqual(firmware_version(), "1.1")
 
     def test_missing_firmware_returns_none(self) -> None:
         with mock.patch.dict(os.environ, {"VEMU_FIRMWARE_DIR": str(self.root)}):

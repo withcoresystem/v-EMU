@@ -6,7 +6,7 @@ guest, keeps one supervisor connection and creates Linux shortcuts; Windows
 itself continues to own licensing, updates, UAC and application installs.
 
 This guide covers the Windows-only **Seamless Mode** menu in the v-EMU UI and
-the equivalent CLI commands. It is available in the 0.4.0 release.
+the equivalent CLI commands. It is available in the 0.5.0 release.
 
 ## 1. Before you start
 
@@ -18,7 +18,7 @@ the equivalent CLI commands. It is available in the 0.4.0 release.
 | Display | QXL or VGA. Change the VM XML to QXL/VGA and restart Windows before activation. There is no Set QXL button in the wizard. |
 | SSH | OpenSSH Server is preferred in the template. If absent, the helper enables the Windows capability; this can require Windows Update and a reboot. |
 | Network | A stable address or DHCP reservation is recommended. NAT is fine for one host; bridged networking is fine when the host can reach the guest. |
-| Host | v-EMU daemon running, a desktop session (KDE Wayland is the tested setup), and a compatible FreeRDP client. FreeRDP **>= 3.26.0** is required; **3.33.1** is recommended. Fedora 45 and Alma/RHEL 10.3 packages work; Alma/RHEL 9.9 ships 2.11, so use the EL9 contrib source build. |
+| Host | v-EMU daemon running, a desktop session (KDE Wayland is the tested setup), and a compatible FreeRDP client. FreeRDP **>= 3.26.0** is required; **3.34.2** is recommended. Fedora 45 and Alma/RHEL 10.3 packages work; Alma/RHEL 9.9 ships 2.11, so use the EL9 contrib source build. |
 | Keyring | Optional Python `keyring` support. Without it, v-EMU asks for the password again when a launch needs it. |
 | Storage | The VM must use a v-EMU-managed qcow2 chain if you want the pre-seamless checkpoint. An unmanaged VM can use `--no-checkpoint`, but then Restore is unavailable. |
 
@@ -29,11 +29,11 @@ matrix is:
 
 | Host | FreeRDP | Result |
 | --- | --- | --- |
-| Fedora 45 | 3.33.1 | Full validation |
+| Fedora 45 | 3.34.2 | Full baseline 3.33.1; 3.34.2 RAIL, clipboard both ways, audio and a single resize validated on KDE Wayland (2026-12-12) |
 | AlmaLinux 10.3 | 3.32.2 (AppStream) | RAIL core and input validated on GNOME Shell 49.5; ensure Xwayland is running after a fresh login |
 | RHEL 10.3 | 3.32.2 (AppStream) | RAIL validated on KDE Plasma 6.7.5 Wayland through Xwayland |
 | AlmaLinux 9.9 | 2.11.7 (distro) | **Not supported**: use the EL9 contrib build below |
-| AlmaLinux 9.9 (built) | 3.33.1 | Builds with `contrib/setup-freerdp-el9.sh`; Notepad RAIL test passed (template needed EL9 machine/disk adjustment) |
+| AlmaLinux 9.9 (built) | 3.34.2 | Builds/installs with `contrib/setup-freerdp-el9.sh`; direct `/app` RAIL smoke passed, full vEMU helper test pending |
 
 RHEL 10.3 ships Xwayland but not a standalone Xorg server or an Xvfb
 package. Run seamless mode from the logged-in Plasma Wayland session. For
@@ -43,8 +43,9 @@ RHEL check used this path and captured a Command Prompt RAIL window.
 
 `xfreerdp` and `xfreerdp3` are both accepted. On AlmaLinux/RHEL 9, the
 distribution FreeRDP is 2.11 and cannot do RAIL.
-`contrib/setup-freerdp-el9.sh` builds FreeRDP 3.33.1 into `/usr/local` and
-leaves the distribution package untouched:
+`contrib/setup-freerdp-el9.sh` builds FreeRDP 3.34.2 into `/usr/local` and
+leaves the distribution package untouched. It accepts EL9 and EL10; the EL10
+wrapper is `contrib/setup-freerdp-el10.sh`:
 
 ```bash
 ./contrib/setup-freerdp-el9.sh --precheck
@@ -52,9 +53,12 @@ leaves the distribution package untouched:
 ```
 
 `/usr/local/bin` normally wins in PATH, so v-EMU finds the new client first.
-If it does not, set `VEMU_XFREERDP=/usr/local/bin/xfreerdp` for the launch (or
-fix the user-session PATH). This is an EL9 contrib path, not an official host
-tier; test RAIL on the target desktop before relying on it.
+AlmaLinux 10.3 ships 3.32.2, which already meets the minimum; use
+`contrib/setup-freerdp-el10.sh` to test the latest upstream client without
+replacing the distribution package. If PATH does not pick up `/usr/local`,
+set `VEMU_XFREERDP=/usr/local/bin/xfreerdp` for the launch. This is a contrib
+path for EL9/EL10, not an official host tier; test RAIL on the target desktop
+before relying on it.
 
 
 After cloning a Windows VM, boot it once and install/update QGA, then reboot.
@@ -240,8 +244,6 @@ supervisor and removes the published shortcuts/icons in both delete modes:
   for recovery.
 - **Delete VM and disks** also removes seamless state, keys and the saved
   keyring password.
-- Experimental 3D host `qemu.conf` changes are **not** restored automatically;
-  see [`WINDOWS-3D-PREVIEW.md`](WINDOWS-3D-PREVIEW.md).
 
 If a VM was deleted outside v-EMU (`virsh undefine`, Cockpit), clean the host
 side with:
@@ -272,7 +274,7 @@ vemu seamless video DOMAIN --model qxl
 
 ## 8. Validation status
 
-The 0.4.0 flow has been exercised with:
+The 0.5.0 flow has been exercised with:
 
 - bidirectional text clipboard between host and guest;
 - an IPP printer on a Linux DEV VM backed by CUPS PDF;
@@ -291,13 +293,21 @@ The 0.4.0 flow has been exercised with:
 - a RHEL 10.3 Command Prompt RAIL test with FreeRDP 3.32.2 on KDE Plasma
   Wayland through Xwayland (2026-11-25); the window stayed connected and the
   supervisor log showed no transport failure.
+- a Fedora 45 main-desktop check with FreeRDP 3.34.2 (2026-12-12): Command
+  Prompt `test-app` passed, `launch-app` rendered alongside the KDE desktop,
+  clipboard worked host↔guest, Windows WAV playback produced a `FreeRDP`
+  sink input, and a single programmatic resize stayed visible. Interactive
+  drag-resize and a long soak were not run. The test used
+  `VEMU_XFREERDP=/usr/bin/xfreerdp` because a per-user 3.33.1-dev0 build
+  shadows the distro client in PATH.
 
 ## 9. Known limitations
 
 - **Resize:** FreeRDP 3.32–3.33 coalesces RAIL size updates, so drag-resize can
   end at an earlier, smaller size. A patched client improves this, but resize
-  is still not native/full-console equivalent. See the overview and
-  `windows-seamless-rdp.md`.
+  is still not native/full-console equivalent. FreeRDP 3.34.2 passed a single
+  programmatic resize; interactive drag-resize has not yet been stress-tested.
+  See the overview and `windows-seamless-rdp.md`.
 - **Tray and per-app task grouping:** tray forwarding is not implemented; all
   RAIL windows share `WM_CLASS=RAIL`. GNOME shortcuts set
   `StartupWMClass=RAIL` so the dock shows a (grouped) icon; KDE omits it to
@@ -312,7 +322,7 @@ The 0.4.0 flow has been exercised with:
 - **Keyboard layout:** FreeRDP forwards physical keycodes and the Windows guest
   applies its own layout. Changing the Linux input source (for example GNOME
   `de`) does not make Notepad type German; configure the Windows layout or use a
-  client keyboard-layout option. Non-US layouts were not validated for 0.4.0.
+  client keyboard-layout option. Non-US layouts were not validated for 0.5.0.
 - **Per-app RDP sessions / multi-session:** not planned as an icon-grouping
   workaround. TermsrvPatcher on the tested Windows 11 26H2 guest allowed
   concurrent sessions only for different Windows users, not for the same user;
@@ -347,6 +357,7 @@ The 0.4.0 flow has been exercised with:
 | Activation says optimizer assets not found | Reinstall with `sudo ./setup.sh --standard` so `share/vemu/windows` is present; verify the daemon can read the installed data files. |
 | Prepare failed and retry seems to add another checkpoint | The pre-prepare checkpoint is now reused: a failed prepare keeps one `seamless-prepare` layer and later retries attach to it instead of creating duplicates. Remove it with the normal rollback/restore flow only if you want to discard that rollback point. |
 | Launch says FreeRDP is too old | Install FreeRDP >= 3.26.0. On AlmaLinux/RHEL 9.9 use `contrib/setup-freerdp-el9.sh`. |
+| v-EMU uses an older client than expected | Check `command -v xfreerdp`; a custom build in `~/.local/bin` can shadow the distro package. Set `VEMU_XFREERDP=/usr/bin/xfreerdp` for the test or fix the PATH/symlink. |
 | Test launch reports `ERRCONNECT_LOGON_FAILURE` | Set a known password for the Windows account and retry. A cloned template can keep the source account passwordless even when an OOBE admin password was supplied; reset it in Windows or through QGA. |
 | No RAIL window appears on GNOME after reboot | v-EMU uses xfreerdp through Xwayland. If GNOME has not started Xwayland yet, log out/in or launch a simple X11 client once; an xfreerdp process started before Xwayland can hang without a display. |
 | Store app missing from the list | Enable **Show Store/MSIX apps** and Refresh. |
@@ -358,13 +369,3 @@ The 0.4.0 flow has been exercised with:
 | Resize snaps back or ends smaller | Known FreeRDP issue; use a patched client and see the resize section. |
 | Wrong app icon on KDE (for example Excel shows Notepad++) | A shortcut written while GNOME was active kept `StartupWMClass=RAIL`. Activate the domain or run `vemu seamless shortcuts DOMAIN`; v-EMU removes the stale class from all of its shortcuts on KDE. |
 | UAC blocks the session | Answer it in Windows; v-EMU does not bypass secure desktop. |
-
-## 11. Related design notes
-
-- `docs/design/windows-seamless-overview.md` — feature/security/operations
-  overview.
-- `docs/design/windows-seamless-rdp.md` — protocol/RAIL investigation,
-  checkpoints, Store apps and codec notes.
-- `docs/design/windows-seamless-guide-notes.md` — setup and troubleshooting
-  working notes.
-- `docs/design/windows-guest-architecture.md` — shared guest preparation.

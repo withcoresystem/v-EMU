@@ -64,33 +64,12 @@ class DomainDeleteHostCleanupTests(unittest.TestCase):
         icon_dir.mkdir(parents=True)
         (icon_dir / "vemu-seamless-vm1-Notepad.png").write_bytes(b"png")
 
-        experimental = root / "experimental"
-        experimental.mkdir()
-        xml = experimental / "vm1.domain.xml"
-        xml.write_text("<domain/>")
-        exp_key = experimental / "vm1.id_ed25519"
-        exp_key.write_text("private")
-        (experimental / "vm1.json").write_text(
-            json.dumps(
-                {
-                    "domain": "vm1",
-                    "enabled": True,
-                    "xml_backup": str(xml),
-                    "host_changes": {
-                        "backup": "/etc/libvirt/qemu.conf.vemu-3d-backup"
-                    },
-                }
-            )
-        )
         return {
             "state_dir": state_dir,
             "shortcut_dir": shortcut_dir,
             "key": key,
             "known": known,
             "icon": icon_dir / "vemu-seamless-vm1-Notepad.png",
-            "xml": xml,
-            "exp_key": exp_key,
-            "experimental": experimental,
         }
 
     def test_delete_vm_only_keeps_state_but_removes_shortcuts(self) -> None:
@@ -100,7 +79,6 @@ class DomainDeleteHostCleanupTests(unittest.TestCase):
             with mock.patch.dict(
                 os.environ,
                 {
-                    "VEMU_EXPERIMENTAL_STATE_DIR": str(paths["experimental"]),
                     "VEMU_BACKUP_DIR": str(root / "backups"),
                     "VEMU_BASELINE_DIR": str(root / "baselines"),
                     "VEMU_SHARE_CONFIG": str(root / "shares.json"),
@@ -118,7 +96,6 @@ class DomainDeleteHostCleanupTests(unittest.TestCase):
                 )
             self.assertTrue(paths["key"].is_file())
             self.assertTrue(paths["known"].is_file())
-            self.assertTrue((paths["experimental"] / "vm1.json").is_file())
             self.assertFalse(paths["icon"].exists())
             self.assertEqual(
                 list(paths["shortcut_dir"].glob("*.desktop")), []
@@ -126,12 +103,7 @@ class DomainDeleteHostCleanupTests(unittest.TestCase):
             self.assertTrue(
                 (paths["state_dir"] / "vm1.json").exists()
             )
-            self.assertTrue(
-                any(
-                    "qemu.conf" in item
-                    for item in result["host_cleanup"]["warnings"]
-                )
-            )
+            self.assertEqual(result["host_cleanup"]["warnings"], [])
             forget.assert_not_called()
 
     def test_delete_vm_and_disks_purges_host_state(self) -> None:
@@ -141,7 +113,6 @@ class DomainDeleteHostCleanupTests(unittest.TestCase):
             with mock.patch.dict(
                 os.environ,
                 {
-                    "VEMU_EXPERIMENTAL_STATE_DIR": str(paths["experimental"]),
                     "VEMU_BACKUP_DIR": str(root / "backups"),
                     "VEMU_BASELINE_DIR": str(root / "baselines"),
                     "VEMU_SHARE_CONFIG": str(root / "shares.json"),
@@ -160,19 +131,9 @@ class DomainDeleteHostCleanupTests(unittest.TestCase):
             self.assertFalse((paths["state_dir"] / "vm1.json").exists())
             self.assertFalse(paths["key"].exists())
             self.assertFalse(paths["known"].exists())
-            self.assertFalse(paths["xml"].exists())
-            self.assertFalse(
-                (paths["experimental"] / "vm1.json").exists()
-            )
-            self.assertFalse(paths["exp_key"].exists())
             self.assertFalse(paths["icon"].exists())
             forget.assert_called_once()
-            self.assertTrue(
-                any(
-                    "qemu.conf" in item
-                    for item in result["host_cleanup"]["warnings"]
-                )
-            )
+            self.assertEqual(result["host_cleanup"]["warnings"], [])
 
 
 if __name__ == "__main__":

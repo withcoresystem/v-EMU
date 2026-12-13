@@ -8,9 +8,9 @@ v-EMU is maintained by **Tran Trung Truc** at **CORESYSTEM VN**.
 
 ## Project and validation
 
-Thanks to the v-EMU test community for host, guest, Windows seamless and
-experimental 3D validation. Test lab names, addresses and credentials are not
-part of the public documentation.
+Thanks to the v-EMU test community for host, guest and Windows seamless
+validation. Test lab names, addresses and credentials are not part of the public
+documentation.
 
 ## Upstream projects
 

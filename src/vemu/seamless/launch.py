@@ -461,7 +461,7 @@ $count
 def ensure_seed(transport: GuestTransport) -> dict[str, str]:
     """Deploy a windowless Windows process that keeps the RAIL pipe open."""
     stop_seed(transport)
-    script = f"""
+    script = """
 $ErrorActionPreference = 'Stop'
 $dir = 'C:/ProgramData/vEMU/guest'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null

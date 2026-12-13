@@ -1065,7 +1065,7 @@ class CreateVmTests(unittest.TestCase):
     def test_tpm_warnings_for_cross_arch(self) -> None:
         for arch, expected in (
             ("aarch64", "validated"),
-            ("riscv64", "verify"),
+            ("riscv64", "not initialized"),
         ):
             captured: dict = {}
             with tempfile.TemporaryDirectory() as tmp:

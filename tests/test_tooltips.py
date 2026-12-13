@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 import unittest
-from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 

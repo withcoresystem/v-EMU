@@ -1,6 +1,6 @@
 # v-EMU Manual
 
-Version 0.4.0.
+Version 0.5.0.
 
 > Lab-first desktop virtualization on QEMU/KVM: local, single-user, and built
 > around reusable templates, linked clones and declarative labs.
@@ -66,7 +66,7 @@ After the first install, log out and back in so the new `vemu`, `libvirt` and
 | AlmaLinux 9.9 | Optional EL9 installation-test path via `contrib/setup-el9.sh`; not a primary tier |
 
 Fedora/RHEL-family is the only supported host family. Debian/Ubuntu,
-openSUSE/SUSE and Arch hosts are no longer supported in 0.4.0; use the 0.3.1
+openSUSE/SUSE and Arch hosts are no longer supported in 0.5.0; use the 0.3.1
 broad release on the public `maint/0.3` branch instead.
 
 AlmaLinux 9.9 is RHEL-family but late in its lifecycle. Use the EL9 helper and
@@ -164,7 +164,7 @@ Useful defaults:
 - **Driver ISO** is Windows-only, starts empty and accepts any ISO path; leave
   it blank to skip the driver CD.
 - Only Windows Server 2025 has an unattended answer file.
-- New x86_64 VMs expose SMBIOS product `vEMU` and platform version `1.0`
+- New x86_64 VMs expose SMBIOS product `vEMU` and platform version `1.1`
   (`firmware/VERSION`). This is independent of the vEMU application version.
 - TCG (ARM/RISC-V on an x86_64 host) is opt-in and slow; see
   **Support, versions and limits**.
@@ -526,16 +526,6 @@ If the checkpoint layer was deleted or compacted outside v-EMU, use
 Linux shortcuts/state without touching Windows. Full details and host
 requirements: [`WINDOWS-SEAMLESS.md`](WINDOWS-SEAMLESS.md).
 
-### 4.8 Experimental Windows 3D (CLI only)
-
-`vemu experimental 3d` is a separate, unsupported experiment for a virtio-gpu
-3D Windows guest. It is console/SPICE-only, requires test signing and Secure
-Boot off, and is not a path for RDP, RemoteApp or seamless mode. Enabling it
-changes host `/etc/libvirt/qemu.conf` (`seccomp_sandbox = 0`) and requires
-explicit consent. Doctor reports the host-security state and provides a guarded
-**Restore host security** action after all 3D VMs are reverted or deleted. See
-[`WINDOWS-3D-PREVIEW.md`](WINDOWS-3D-PREVIEW.md).
-
 ## 5. Networking
 
 ```text
@@ -792,12 +782,11 @@ vemu network leases --network lab-nat
 vemu list
 ```
 
-Known limits: TCG is slow; live snapshots and supported 3D/GPU are out of
-scope; the experimental Windows 3D helper is CLI-only and not a supported
-graphics path; Linux clipboard needs Wayland, `wl-clipboard` and QGA
-`guest-exec` (X11 is out of scope); 125% does not fit a 1440×900 display;
-v-EMU is single-host/local-only. Use one display and Linux workspaces rather
-than multi-monitor.
+Known limits: TCG is slow; live snapshots and supported 3D/GPU acceleration are
+out of scope (the 0.3.0 experimental helper was removed in 0.5.0); Linux
+clipboard needs Wayland, `wl-clipboard` and QGA `guest-exec` (X11 is out of
+scope); 125% does not fit a 1440×900 display; v-EMU is single-host/local-only.
+Use one display and Linux workspaces rather than multi-monitor.
 
 ## 9. CLI cheat sheet
 
@@ -817,7 +806,6 @@ than multi-monitor.
 | Health | `vemu doctor` |
 | Garbage | `vemu gc <labs>` |
 | Seamless | `vemu seamless prepare/status/test-app/deactivate/rollback ...` |
-| Experimental 3D | `vemu experimental 3d status/enable/revert/repair/restore-host` |
 
 ## 10. Security and trust boundaries
 
@@ -887,9 +875,9 @@ table are in [`SECURITY.md`](../SECURITY.md#runtime-network-access).
   does not fit a 1440×900 display.
 - TCG cross-architecture guests are functional but slow; RISC-V is slower than
   ARM64.
-- Firmware/platform version `1.0` is independent of the vEMU application
+- Firmware/platform version `1.1` is independent of the vEMU application
   release. Normal code releases do not rebuild firmware or change SMBIOS; new
-  x86_64 VMs expose `1.0`, existing VMs keep the identity recorded at creation.
+  x86_64 VMs expose `1.1`, existing VMs keep the identity recorded at creation.
 
 ## 12. Credits
 

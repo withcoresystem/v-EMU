@@ -18,7 +18,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import tarfile
 import textwrap
 import time
@@ -1285,7 +1284,6 @@ class Tui:
                 return "source"
 
     def execute(self, entry: Path, timeout: int) -> int | None:
-        import curses
 
         self.lines = []
         self.draw_shell(

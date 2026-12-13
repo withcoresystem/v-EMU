@@ -107,10 +107,10 @@ class DomainTests(unittest.TestCase):
             sysinfo.findtext("./system/entry[@name='product']"), "vEMU"
         )
         self.assertEqual(
-            sysinfo.findtext("./system/entry[@name='version']"), "1.0"
+            sysinfo.findtext("./system/entry[@name='version']"), "1.1"
         )
         self.assertEqual(
-            sysinfo.findtext("./bios/entry[@name='version']"), "vEMU 1.0"
+            sysinfo.findtext("./bios/entry[@name='version']"), "vEMU 1.1"
         )
         self.assertEqual(
             sysinfo.findtext("./system/entry[@name='serial']"),

@@ -21,7 +21,6 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
-    QCheckBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -691,9 +690,6 @@ class DaemonBackend:
         return self.client.call(
             "vm.seamless_video", {"domain": domain, "model": model}
         )
-
-    def experimental3d_restore_host(self) -> dict:
-        return self.client.call("experimental3d.restore_host", {})
 
     def vm_media_list(self, name: str) -> dict:
         return self.client.call("vm.media_list", {"domain": name})
@@ -3279,7 +3275,7 @@ class MainWindow(QMainWindow):
                 drift = menu.addAction("Show XML drift…", self._show_drift_selected)
                 drift.setEnabled(True)
             if hasattr(self.backend, "domain_baseline_refresh"):
-                rebaseline = menu.addAction(
+                menu.addAction(
                     "Re-pin XML baseline…", self._rebaseline_selected
                 )
         share = menu.addAction(

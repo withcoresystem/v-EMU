@@ -23,7 +23,7 @@ class SetupScriptTests(unittest.TestCase):
             "libvirt-qemu",
         ):
             self.assertNotIn(removed, text)
-        for expected in ("/var/lib/vemu/seamless", "/var/lib/vemu/experimental3d"):
+        for expected in ("/var/lib/vemu/seamless",):
             self.assertIn(expected, text)
 
     def test_setup_syntax(self) -> None:

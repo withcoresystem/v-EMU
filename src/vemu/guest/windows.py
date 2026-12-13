@@ -1,4 +1,4 @@
-"""Small Windows guest helpers shared by seamless and future 3D flows."""
+"""Small Windows guest helpers shared by seamless mode."""
 
 from __future__ import annotations
 

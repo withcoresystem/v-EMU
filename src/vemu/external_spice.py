@@ -1,9 +1,9 @@
 """External SPICE console support (remote-viewer).
 
 The embedded noVNC console speaks RFB/VNC only.  A domain with a SPICE
-graphics device (the experimental virtio-gpu 3D setup) therefore needs an
-external SPICE client.  This module mirrors :mod:`vemu.external_vnc`: a fixed
-command, a loopback-only endpoint, one viewer process per VM and a log file.
+graphics device therefore needs an external SPICE client.  This module mirrors
+:mod:`vemu.external_vnc`: a fixed command, a loopback-only endpoint, one viewer
+process per VM and a log file.
 It has no Qt dependency so the desktop app and the CLI share it.
 """
 

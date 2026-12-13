@@ -5,10 +5,8 @@
   "protected": {
     "services": [
       "QEMU-GA",
-      "vgpusrv",
       "VioGpuSrv",
       "VioGpuDod",
-      "VioGpu3D",
       "BalloonService",
       "WinFsp",
       "viofs",

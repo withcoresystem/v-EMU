@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Build FreeRDP 3.x from source on AlmaLinux/RHEL 9 for v-EMU seamless mode.
+# Build FreeRDP 3.x from source on AlmaLinux/RHEL 9 or 10 for v-EMU seamless.
 #
-# AlmaLinux 9.9 ships FreeRDP 2.11.7, while v-EMU's RemoteApp/RAIL support
-# requires FreeRDP >= 3.26. This script builds a current FreeRDP client into
-# /usr/local and leaves the distribution's 2.x package installed. /usr/local/bin
-# normally wins in PATH, so v-EMU finds the new xfreerdp first.
+# AlmaLinux 9.9 ships FreeRDP 2.11.7 and AlmaLinux 10.3 ships 3.32.2. This
+# script builds the requested upstream release into /usr/local and leaves the
+# distribution package installed. /usr/local/bin normally wins in PATH, so
+# v-EMU finds the new xfreerdp first. The historical filename is kept for
+# existing scripts and documentation; EL10 is supported as well.
 #
 # This is a contrib helper, not an official host tier. It was tested on
-# AlmaLinux 9.9 (x86_64) with FreeRDP 3.33.1. The client is built for X11
-# (Xwayland is enough for a Wayland desktop), without audio, printing,
+# AlmaLinux 9.9 and 10.3 (x86_64) with FreeRDP 3.34.2. The client is built for
+# X11 (Xwayland is enough for a Wayland desktop), without audio, printing,
 # smartcard, USB redirection or Kerberos. Rebuild with more options below if
 # those features are needed.
 #
@@ -16,18 +17,18 @@
 #   ./contrib/setup-freerdp-el9.sh --precheck
 #   ./contrib/setup-freerdp-el9.sh
 #   ./contrib/setup-freerdp-el9.sh --clean
-#   FREERDP_VERSION=3.33.1 FREERDP_PREFIX=/usr/local \
+#   FREERDP_VERSION=3.34.2 FREERDP_PREFIX=/usr/local \
 #     ./contrib/setup-freerdp-el9.sh
 set -euo pipefail
 
-TAG=${FREERDP_VERSION:-3.33.1}
+TAG=${FREERDP_VERSION:-3.34.2}
 PREFIX=${FREERDP_PREFIX:-/usr/local}
 BUILD_ROOT=${FREERDP_BUILD_ROOT:-$HOME/.cache/vemu-freerdp}
 MODE=install
 
 usage() {
     cat <<'EOF'
-Build FreeRDP 3.x for v-EMU seamless mode on AlmaLinux/RHEL 9.
+Build FreeRDP 3.x for v-EMU seamless mode on AlmaLinux/RHEL 9 or 10.
 
 Options:
   --precheck  Report the current client, OS and missing build packages.
@@ -35,7 +36,7 @@ Options:
   -h, --help  Show this help.
 
 Environment:
-  FREERDP_VERSION     FreeRDP tag to build (default: 3.33.1)
+  FREERDP_VERSION     FreeRDP tag to build (default: 3.34.2)
   FREERDP_PREFIX      Install prefix (default: /usr/local)
   FREERDP_BUILD_ROOT  Source/build directory
                       (default: ~/.cache/vemu-freerdp)
@@ -70,16 +71,16 @@ FAMILY=" ${ID:-} ${ID_LIKE:-} "
 case "$FAMILY" in
     *almalinux*|*rhel*|*rocky*|*centos*) ;;
     *)
-        echo "This helper is for AlmaLinux/RHEL 9-family hosts." >&2
+        echo "This helper is for AlmaLinux/RHEL 9/10-family hosts." >&2
         echo "Detected: ${PRETTY_NAME:-unknown}" >&2
         exit 1
         ;;
 esac
 case "${VERSION_ID:-}" in
-    9.*) ;;
+    9.*|10.*) ;;
     *)
-        echo "This helper targets EL9; detected ${VERSION_ID:-unknown}." >&2
-        echo "Use the distribution FreeRDP on newer hosts." >&2
+        echo "This helper targets EL9 or EL10; detected ${VERSION_ID:-unknown}." >&2
+        echo "Use the distribution FreeRDP on other hosts." >&2
         exit 1
         ;;
 esac
@@ -88,7 +89,7 @@ if [[ $(uname -m) != "x86_64" ]]; then
     exit 1
 fi
 if [[ ! "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "FREERDP_VERSION must look like 3.33.1." >&2
+    echo "FREERDP_VERSION must look like 3.34.2." >&2
     exit 1
 fi
 if [[ "$PREFIX" != /* ]]; then
@@ -98,12 +99,16 @@ fi
 
 PACKAGES=(
     cmake ninja-build gcc gcc-c++ make pkgconf-pkg-config tar curl
-    openssl-devel uriparser-devel libicu-devel libusbx-devel
+    openssl-devel libicu-devel
     libX11-devel libXext-devel libXinerama-devel libXcursor-devel
     libXrandr-devel libXi-devel libXfixes-devel libXrender-devel
     libxkbfile-devel libXdamage-devel libXcomposite-devel libXv-devel
-    libXScrnSaver-devel libxkbcommon-devel
+    libxkbcommon-devel
 )
+case "${VERSION_ID%%.*}" in
+    9) PACKAGES+=(libusbx-devel) ;;
+    10) PACKAGES+=(libusb1-devel) ;;
+esac
 
 missing=()
 for pkg in "${PACKAGES[@]}"; do
@@ -141,6 +146,15 @@ SUDO=(sudo)
 if ! "${SUDO[@]}" -n true 2>/dev/null; then
     echo "Requesting sudo privileges for packages and installation..."
     "${SUDO[@]}" -v
+fi
+
+# libxkbfile-devel and ninja-build live in CRB on both EL9 and EL10.
+if ! dnf repolist --enabled 2>/dev/null | grep -qE '^crb([[:space:]]|$)'; then
+    echo "Enabling CRB for build packages..."
+    if ! dnf config-manager --help >/dev/null 2>&1; then
+        "${SUDO[@]}" dnf install -y dnf-plugins-core
+    fi
+    "${SUDO[@]}" dnf config-manager --set-enabled crb
 fi
 
 if (( ${#missing[@]} )); then

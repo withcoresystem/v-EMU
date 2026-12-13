@@ -84,7 +84,7 @@ def _qemu_conf_values(path: str | Path) -> tuple[str | None, str | None]:
 
 
 def _distro_candidates(path: str | Path) -> list[tuple[str, str]]:
-    # 0.4.0 supports Fedora and RHEL-family hosts only; both use qemu:qemu.
+    # 0.5.0 supports Fedora and RHEL-family hosts only; both use qemu:qemu.
     # Keep the signature so callers and tests can inject an os-release file.
     return [("qemu", "qemu")]
 

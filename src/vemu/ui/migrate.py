@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
-    QVBoxLayout,
 )
 
 from .dialogs import VemuDialog, dialog_layout
@@ -283,9 +282,9 @@ class MigrateDialog(VemuDialog):
         self.import_check.setVisible(has_snapshots)
         self.import_check.setEnabled(can_import)
         if not can_import and self.import_check.isChecked():
-            blocked = QSignalBlocker(self.import_check)
+            self._import_blocker = QSignalBlocker(self.import_check)
             self.import_check.setChecked(False)
-            del blocked
+            del self._import_blocker
         if has_snapshots:
             if can_import:
                 count = len(plan.get("snapshots") or [])

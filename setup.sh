@@ -37,7 +37,7 @@ if [[ -r /etc/os-release ]]; then
     case " ${ID:-} ${ID_LIKE:-} " in
         *fedora*|*rhel*|*centos*|*rocky*|*almalinux*) ;;
         *)
-            echo "v-EMU 0.4.0 supports Fedora and RHEL-family hosts only." >&2
+            echo "v-EMU 0.5.0 supports Fedora and RHEL-family hosts only." >&2
             echo "Detected: ${PRETTY_NAME:-unknown}" >&2
             echo "Use the 0.3.1 broad release on other host families." >&2
             exit 1
@@ -1144,7 +1144,7 @@ if [[ $INSTALL_DAEMON -eq 1 ]]; then
     "${SUDO[@]}" systemd-sysusers
     "${SUDO[@]}" install -d -o root -g vemu -m 0770 /var/lib/vemu
     "${SUDO[@]}" install -d -o root -g vemu -m 0770 \
-        /var/lib/vemu/seamless /var/lib/vemu/experimental3d
+        /var/lib/vemu/seamless
     "${SUDO[@]}" install -Dm644 \
         "$ROOT/packaging/org.vemu.policy" \
         /usr/share/polkit-1/actions/org.vemu.policy

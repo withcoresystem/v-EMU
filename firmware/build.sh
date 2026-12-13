@@ -102,8 +102,8 @@ install_artifact "$WORK/edk2/Build/RiscVVirtQemu/RELEASE_GCC/FV/RISCV_VIRT_VARS.
 (
     cd "$OUT"
     sha256sum x64/*.fd.xz aarch64/*.fd.xz riscv64/*.fd.xz > SHA256SUMS
-    if [[ -f boot-logo.bmp && -f patches/vemu-firmware.patch ]]; then
-        sha256sum boot-logo.bmp patches/vemu-firmware.patch >> SHA256SUMS
+    if [[ -f boot-logo.bmp && -f patches/vemu-firmware.patch && -f VERSION ]]; then
+        sha256sum boot-logo.bmp patches/vemu-firmware.patch VERSION >> SHA256SUMS
     fi
 )
 echo "Firmware updated in $OUT"

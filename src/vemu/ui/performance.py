@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
-    QVBoxLayout,
 )
 
 from ..errors import VemuError

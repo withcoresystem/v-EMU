@@ -1,17 +1,17 @@
 diff --git a/ArmVirtPkg/ArmVirtQemu.dsc b/ArmVirtPkg/ArmVirtQemu.dsc
-index 7b75ff8..23fdde5 100644
+index 8efe121..abce47f 100644
 --- a/ArmVirtPkg/ArmVirtQemu.dsc
 +++ b/ArmVirtPkg/ArmVirtQemu.dsc
-@@ -227,7 +227,7 @@
+@@ -229,7 +229,7 @@
    gEfiMdeModulePkgTokenSpaceGuid.PcdSmbiosEntryPointProvideMethod|0x2
  
  [PcdsDynamicDefault.common]
 -  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|0
 +  gEfiMdePkgTokenSpaceGuid.PcdPlatformBootTimeOut|3
  
-   ## PL031 RealTimeClock
-   gArmPlatformTokenSpaceGuid.PcdPL031RtcBase|0x0
-@@ -265,7 +265,7 @@
+   # Define PCD for emulating runtime variable storage when CFI flash is absent
+   gEfiMdeModulePkgTokenSpaceGuid.PcdEmuVariableNvModeEnable|FALSE
+@@ -270,7 +270,7 @@
    gEfiSecurityPkgTokenSpaceGuid.PcdTpm2AcpiTableRev|L"TCG2_VERSION"|gTcg2ConfigFormSetGuid|0x8|3|NV,BS
  !endif
  
@@ -21,10 +21,10 @@ index 7b75ff8..23fdde5 100644
  [LibraryClasses.common.PEI_CORE, LibraryClasses.common.PEIM]
  !if $(TPM2_ENABLE) == TRUE
 diff --git a/ArmVirtPkg/Library/QemuVirtMemInfoLib/QemuVirtMemInfoLib.c b/ArmVirtPkg/Library/QemuVirtMemInfoLib/QemuVirtMemInfoLib.c
-index 7c6d84d..f96f132 100644
+index 5b963ec..c404b4e 100644
 --- a/ArmVirtPkg/Library/QemuVirtMemInfoLib/QemuVirtMemInfoLib.c
 +++ b/ArmVirtPkg/Library/QemuVirtMemInfoLib/QemuVirtMemInfoLib.c
-@@ -19,7 +19,7 @@
+@@ -20,7 +20,7 @@
  #include <Library/FdtLib.h>
  
  // Number of Virtual Memory Map Descriptors
@@ -33,7 +33,7 @@ index 7c6d84d..f96f132 100644
  
  /** A macro to trace the memory map.
  **/
-@@ -254,6 +254,19 @@ ArmVirtGetMemoryMap (
+@@ -262,6 +262,19 @@ ArmVirtGetMemoryMap (
    LOG_MEM_MAP ("System DRAM");
    Idx++;
  
@@ -89,7 +89,7 @@ index 2fcb9a2..c2f5f3c 100644
  #string STR_ANY_KEY_CONTINUE           #language en-US  "Press any key to continue..."
                                         #language fr-FR  "Appuie n'importe quelle pour continuer..."
 diff --git a/OvmfPkg/OvmfPkgX64.dsc b/OvmfPkg/OvmfPkgX64.dsc
-index db1d9f5..f486d41 100644
+index 9b865a5..13775e4 100644
 --- a/OvmfPkg/OvmfPkgX64.dsc
 +++ b/OvmfPkg/OvmfPkgX64.dsc
 @@ -724,7 +724,7 @@

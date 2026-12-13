@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QRadioButton,
-    QVBoxLayout,
 )
 
 from .dialogs import VemuDialog, dialog_layout

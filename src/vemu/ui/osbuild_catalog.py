@@ -22,10 +22,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
-    QVBoxLayout,
 )
 
-from ..errors import VemuError
 from .delegate import NoFocusDelegate
 from .dialogs import VemuDialog, dialog_layout
 from .tooltips import set_tooltip
