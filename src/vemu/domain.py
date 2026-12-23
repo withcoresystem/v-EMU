@@ -237,23 +237,24 @@ class DomainSpec:
         vcpu = ET.SubElement(domain, "vcpu", placement="static")
         vcpu.text = str(self.vcpus)
 
-        if self.arch == "x86_64":
-            # The identity is product-owned and intentionally not exposed as
-            # a user setting.  Only new x86_64 domains reach this path.
-            sysinfo = ET.SubElement(domain, "sysinfo", type="smbios")
-            for group, entries in system_identity.smbios_groups(
-                system_identity.PLATFORM_VERSION, self.uuid
-            ).items():
-                group_element = ET.SubElement(sysinfo, group)
-                for name, value in entries:
-                    ET.SubElement(
-                        group_element, "entry", name=name
-                    ).text = value
-            oem = ET.SubElement(sysinfo, "oemStrings")
-            for value in system_identity.oem_strings(
-                system_identity.PLATFORM_VERSION
-            ):
-                ET.SubElement(oem, "entry").text = value
+        # The identity is product-owned and intentionally not exposed as a
+        # user setting. QEMU's virt machines expose SMBIOS tables through
+        # fw_cfg on x86_64, aarch64 and riscv64, and the v-EMU EDK2 builds
+        # publish them to the guest via SmbiosPlatformDxe.
+        sysinfo = ET.SubElement(domain, "sysinfo", type="smbios")
+        for group, entries in system_identity.smbios_groups(
+            system_identity.PLATFORM_VERSION, self.uuid
+        ).items():
+            group_element = ET.SubElement(sysinfo, group)
+            for name, value in entries:
+                ET.SubElement(
+                    group_element, "entry", name=name
+                ).text = value
+        oem = ET.SubElement(sysinfo, "oemStrings")
+        for value in system_identity.oem_strings(
+            system_identity.PLATFORM_VERSION
+        ):
+            ET.SubElement(oem, "entry").text = value
 
         os_element = ET.SubElement(domain, "os")
         if self.firmware == "efi":
@@ -285,8 +286,7 @@ class DomainSpec:
             arch=self.arch,
             machine=self.machine,
         ).text = "hvm"
-        if self.arch == "x86_64":
-            ET.SubElement(os_element, "smbios", mode="sysinfo")
+        ET.SubElement(os_element, "smbios", mode="sysinfo")
 
         features = ET.SubElement(domain, "features")
         ET.SubElement(features, "acpi")
@@ -321,11 +321,18 @@ class DomainSpec:
                 TCG_TB_CACHE_MIB
             )
 
-        ET.SubElement(
+        cpu = ET.SubElement(
             domain,
             "cpu",
             mode=self.cpu_mode,
             check="none" if self.cpu_mode == "host-passthrough" else "partial",
+        )
+        ET.SubElement(
+            cpu,
+            "topology",
+            sockets="1",
+            cores=str(self.vcpus),
+            threads="1",
         )
 
         clock = ET.SubElement(domain, "clock", offset=self.clock_offset)

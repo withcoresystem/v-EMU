@@ -62,6 +62,7 @@ class SeamlessActivateDialog(VemuDialog):
         self.checked = False
         self._precheck_task: _BackendTask | None = None
         self._activate_task: _BackendTask | None = None
+        self._accept_after_activate = False
         self.setMinimumWidth(680)
         self.resize(720, 520)
         layout = dialog_layout(self)
@@ -172,7 +173,7 @@ class SeamlessActivateDialog(VemuDialog):
                 "Enter the Windows password first; it is stored for RDP."
             )
             return
-        if self._precheck_task is not None and self._precheck_task.isRunning():
+        if self._precheck_task is not None or self._activate_task is not None:
             return
         self.checked = False
         self.activate_button.setEnabled(False)
@@ -185,7 +186,14 @@ class SeamlessActivateDialog(VemuDialog):
         task = _BackendTask(self._precheck_worker)
         self._precheck_task = task
         task.done.connect(self._precheck_done)
+        task.finished.connect(self._precheck_finished)
         task.start()
+
+    def _precheck_finished(self) -> None:
+        task = self._precheck_task
+        self._precheck_task = None
+        if task is not None:
+            task.deleteLater()
 
     def _precheck_worker(self) -> tuple[dict, str]:
         payload = self.backend.vm_seamless_status(self.domain_name)
@@ -296,7 +304,7 @@ class SeamlessActivateDialog(VemuDialog):
         self.details.setText("<br>".join(lines))
 
     def _activate(self) -> None:
-        if not self.checked:
+        if not self.checked or self._activate_task is not None:
             return
         username = self.username.text().strip()
         password = self.password.text()
@@ -317,9 +325,20 @@ class SeamlessActivateDialog(VemuDialog):
                 self.profile.currentText(),
             )
         )
+        self._accept_after_activate = False
         self._activate_task = task
         task.done.connect(self._activate_done)
+        task.finished.connect(self._activate_finished)
         task.start()
+
+    def _activate_finished(self) -> None:
+        task = self._activate_task
+        self._activate_task = None
+        if task is not None:
+            task.deleteLater()
+        if self._accept_after_activate:
+            self._accept_after_activate = False
+            self.accept()
 
     def _activate_done(self, _result, error) -> None:
         self.progress.hide()
@@ -346,7 +365,21 @@ class SeamlessActivateDialog(VemuDialog):
             "programs to refresh the guest list, test a launch and publish "
             "shortcuts.",
         )
-        self.accept()
+        self._accept_after_activate = True
+        if self._activate_task is None:
+            self._accept_after_activate = False
+            self.accept()
+
+    def reject(self) -> None:
+        if self._precheck_task is not None or self._activate_task is not None:
+            return
+        super().reject()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self._precheck_task is not None or self._activate_task is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
 
 class DisableSeamlessDialog(VemuDialog):
@@ -759,13 +792,11 @@ class SeamlessProgramsDialog(VemuDialog):
         return item.data(Qt.ItemDataRole.UserRole) if item else None
 
     def _options_changed(self) -> None:
-        if self.active and (
-            self._task is None or not self._task.isRunning()
-        ):
+        if self.active and self._task is None:
             self._refresh()
 
     def _refresh(self) -> None:
-        if self._task is not None and self._task.isRunning():
+        if self._task is not None:
             return
         self._set_busy(
             True, "Refreshing Windows programs…"
@@ -780,8 +811,15 @@ class SeamlessProgramsDialog(VemuDialog):
             )
         )
         task.done.connect(self._refresh_done)
+        task.finished.connect(self._task_finished)
         self._task = task
         task.start()
+
+    def _task_finished(self) -> None:
+        task = self._task
+        self._task = None
+        if task is not None:
+            task.deleteLater()
 
     def _refresh_done(self, result, error) -> None:
         self._set_busy(False)
@@ -826,6 +864,7 @@ class SeamlessProgramsDialog(VemuDialog):
             )
         )
         task.done.connect(self._add_done)
+        task.finished.connect(self._task_finished)
         self._task = task
         task.start()
 
@@ -906,6 +945,7 @@ class SeamlessProgramsDialog(VemuDialog):
 
         task = _BackendTask(operation)
         task.done.connect(self._test_done)
+        task.finished.connect(self._task_finished)
         self._task = task
         task.start()
 
@@ -987,8 +1027,13 @@ class SeamlessProgramsDialog(VemuDialog):
         if result.get("warning"):
             QMessageBox.warning(self, "Remove program", result["warning"])
 
+    def reject(self) -> None:
+        if self._task is not None:
+            return
+        super().reject()
+
     def closeEvent(self, event) -> None:
-        if self._task is not None and self._task.isRunning():
+        if self._task is not None:
             QMessageBox.information(
                 self,
                 "Manage Windows programs",

@@ -476,13 +476,19 @@ def render_windows_oobe_unattend(
           <Order>1</Order>
           <Path>cmd /c powercfg /change monitor-timeout-ac 0 &amp; powercfg /change monitor-timeout-dc 0 &amp; powercfg /change standby-timeout-ac 0 &amp; powercfg /change standby-timeout-dc 0</Path>
         </RunSynchronousCommand>"""
+    next_order = 2
     if power_plan:
         deployment_commands += f"""
         <RunSynchronousCommand wcm:action="add">
-          <Order>2</Order>
+          <Order>{next_order}</Order>
           <Path>{power_plan}</Path>
         </RunSynchronousCommand>"""
-    deployment_commands += """
+        next_order += 1
+    deployment_commands += f"""
+        <RunSynchronousCommand wcm:action="add">
+          <Order>{next_order}</Order>
+          <Path>cmd /c powercfg /hibernate off</Path>
+        </RunSynchronousCommand>
       </RunSynchronous>
     </component>"""
     first_logon_commands = f"""

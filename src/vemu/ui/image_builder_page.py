@@ -28,6 +28,7 @@ from ..errors import VemuError
 from ..imagebuilder import (
     BlueprintRecord,
     BuildJob,
+    HostStatus,
     ImageRecord,
     RealImageBuilderAdapter,
     default_adapter,
@@ -149,7 +150,7 @@ class ImageBuilderPage(QWidget):
             "Re-run host checks: OS family, image-builder, osbuild, "
             "osbuild-depsolve-dnf, qemu-img, rpm, dnf and the privilege path.",
         )
-        self.recheck_button.clicked.connect(self.refresh)
+        self.recheck_button.clicked.connect(self._recheck_host)
         host_row.addWidget(self.recheck_button)
         layout.addLayout(host_row)
 
@@ -340,8 +341,20 @@ class ImageBuilderPage(QWidget):
 
     # ------------------------------------------------------------- state/UI
 
-    def refresh(self) -> None:
-        host = self.adapter.host_status()
+    def _host_status(self, *, refresh: bool = False) -> HostStatus:
+        if refresh:
+            refresh_status = getattr(
+                self.adapter, "refresh_host_status", None
+            )
+            if refresh_status is not None:
+                return refresh_status()
+        return self.adapter.host_status()
+
+    def _recheck_host(self) -> None:
+        self.refresh(refresh_host=True)
+
+    def refresh(self, *, refresh_host: bool = False) -> None:
+        host = self._host_status(refresh=refresh_host)
         self.host_text.setText(host.summary)
         self.host_text.setToolTip(host.detail)
         if host.ready:
@@ -587,7 +600,7 @@ class ImageBuilderPage(QWidget):
         self._new_wizard(IsoBuildWizardDialog, "Image Builder unavailable")
 
     def _new_wizard(self, wizard_type, unavailable_title: str) -> None:
-        host = self.adapter.host_status()
+        host = self._host_status()
         if not host.ready:
             QMessageBox.information(
                 self,
@@ -984,7 +997,7 @@ class ImageBuilderPage(QWidget):
     def set_theme(self, dark: bool) -> None:
         self.dark = dark
         self._tokens = DARK if dark else LIGHT
-        host = self.adapter.host_status()
+        host = self._host_status()
         if host.ready:
             color = self._tokens.success
         else:

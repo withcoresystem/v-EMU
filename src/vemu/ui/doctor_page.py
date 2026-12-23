@@ -65,6 +65,32 @@ class _SelinuxRepairTask(QThread):
             self.done.emit(payload, None)
 
 
+class _DoctorRefreshTask(QThread):
+    """Run host checks off the GUI thread."""
+
+    done = Signal(object, object)
+
+    def __init__(self, backend, generation: int = 0) -> None:
+        super().__init__()
+        self._backend = backend
+        self.generation = generation
+
+    def run(self) -> None:
+        try:
+            if hasattr(self._backend, "doctor"):
+                payload = self._backend.doctor()
+            else:
+                from ..diagnose import run_checks
+
+                payload = run_checks(
+                    getattr(self._backend, "uri", "qemu:///system")
+                )
+        except Exception as exc:  # noqa: BLE001 - forwarded to the GUI
+            self.done.emit(None, exc)
+        else:
+            self.done.emit(payload, None)
+
+
 class DoctorPage(QWidget):
     status = Signal(str)
 
@@ -74,6 +100,8 @@ class DoctorPage(QWidget):
         self.payload: dict = {}
         self.dark = False
         self._repair_task: _SelinuxRepairTask | None = None
+        self._refresh_task: _DoctorRefreshTask | None = None
+        self._refresh_generation = 0
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
@@ -101,7 +129,7 @@ class DoctorPage(QWidget):
         header.addWidget(self.copy_button)
         self.refresh_button = QPushButton("Run checks")
         self.refresh_button.setObjectName("PrimaryButton")
-        self.refresh_button.clicked.connect(self.refresh)
+        self.refresh_button.clicked.connect(self.refresh_async)
         header.addWidget(self.refresh_button)
         layout.addLayout(header)
 
@@ -165,17 +193,19 @@ class DoctorPage(QWidget):
         self._fill()
 
     def refresh(self) -> None:
+        """Run checks synchronously (tests and explicit internal refreshes)."""
+        self._refresh_generation += 1
         try:
             if hasattr(self.backend, "doctor"):
-                self.payload = self.backend.doctor()
+                payload = self.backend.doctor()
             else:
                 from ..diagnose import run_checks
 
-                self.payload = run_checks(
+                payload = run_checks(
                     getattr(self.backend, "uri", "qemu:///system")
                 )
         except VemuError as exc:
-            self.payload = {
+            payload = {
                 "ok": False,
                 "checks": [
                     {
@@ -186,6 +216,55 @@ class DoctorPage(QWidget):
                     }
                 ],
             }
+        self._apply_payload(payload)
+
+    def refresh_async(self) -> None:
+        """Run host checks in the background so page switches stay instant."""
+        if self._refresh_task is not None:
+            return
+        self._refresh_generation += 1
+        generation = self._refresh_generation
+        self.summary.setText("Running checks…")
+        self.refresh_button.setEnabled(False)
+        task = _DoctorRefreshTask(self.backend, generation)
+        self._refresh_task = task
+        task.done.connect(self._refresh_done)
+        task.finished.connect(self._refresh_finished)
+        task.start()
+
+    def _refresh_done(self, result, error) -> None:
+        task = self.sender()
+        if (
+            not isinstance(task, _DoctorRefreshTask)
+            or task.generation != self._refresh_generation
+        ):
+            return
+        if error is not None:
+            payload = {
+                "ok": False,
+                "checks": [
+                    {
+                        "check": "doctor",
+                        "ok": False,
+                        "level": "fail",
+                        "detail": str(error),
+                    }
+                ],
+            }
+        else:
+            payload = result or {}
+        self._apply_payload(payload)
+
+    def _refresh_finished(self) -> None:
+        task = self.sender()
+        if task is self._refresh_task:
+            self._refresh_task = None
+        if isinstance(task, _DoctorRefreshTask):
+            task.deleteLater()
+        self.refresh_button.setEnabled(True)
+
+    def _apply_payload(self, payload: dict) -> None:
+        self.payload = payload
         self._fill()
         failed = sum(
             1
@@ -415,6 +494,11 @@ class DoctorPage(QWidget):
             self._repair_task.deleteLater()
             self._repair_task = None
         self.refresh()
+
+    def shutdown(self) -> None:
+        for task in (self._repair_task, self._refresh_task):
+            if task is not None and task.isRunning():
+                task.wait()
 
     def _copy_report(self) -> None:
         if not self.payload:

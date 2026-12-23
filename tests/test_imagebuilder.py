@@ -80,6 +80,35 @@ class RealAdapterTests(unittest.TestCase):
         self.assertTrue(status.ready)
         self.assertIn("89.0.0", status.summary)
 
+    def test_host_status_caches_and_refresh_rechecks(self) -> None:
+        with mock.patch(
+            "vemu.imagebuilder._tool_path",
+            side_effect=lambda name: f"/usr/bin/{name}",
+        ), mock.patch.object(
+            self.adapter, "_version", return_value="92.0.0"
+        ) as version:
+            first = self.adapter.host_status()
+            second = self.adapter.host_status()
+            self.assertIs(first, second)
+            self.assertEqual(version.call_count, 1)
+            refreshed = self.adapter.refresh_host_status()
+            self.assertIsNot(first, refreshed)
+            self.assertEqual(version.call_count, 2)
+
+    def test_version_uses_rpm_package_version(self) -> None:
+        with mock.patch(
+            "vemu.imagebuilder.subprocess.run",
+            return_value=subprocess.CompletedProcess(
+                ["rpm"], 0, "92.0.0\n", ""
+            ),
+        ) as run:
+            version = RealImageBuilderAdapter._version(
+                "/usr/bin/image-builder"
+            )
+        self.assertEqual(version, "92.0.0")
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0][0], "rpm")
+
     def test_version_falls_back_to_version_flag(self) -> None:
         def fake_run(command, **_kwargs):
             if command[1] == "version":

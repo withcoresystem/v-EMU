@@ -4371,8 +4371,72 @@ class UiTests(unittest.TestCase):
             )
             storage_button.click()
             self.assertIs(window.stack.currentWidget(), window.storage_page)
+            from PySide6.QtTest import QTest
+
+            for _ in range(200):
+                self.app.processEvents()
+                if window.storage_page.table.rowCount() == 1:
+                    break
+                QTest.qWait(5)
+            self.app.processEvents()
             self.assertEqual(window.storage_page.table.rowCount(), 1)
             self.assertEqual(window.storage_page.table.item(0, 0).text(), "/tmp/labs")
+        finally:
+            window.close()
+
+    def test_doctor_navigation_loads_in_background(self) -> None:
+        from PySide6.QtTest import QTest
+
+        from vemu.backend import DomainInfo
+        from vemu.ui import strings
+        from vemu.ui.app import MainWindow
+
+        class FakeBackend:
+            def list_domains(self) -> list[DomainInfo]:
+                return []
+
+            def doctor(self) -> dict:
+                return {
+                    "ok": False,
+                    "checks": [
+                        {
+                            "check": "nft",
+                            "ok": False,
+                            "level": "fail",
+                            "detail": "not found",
+                        },
+                        {
+                            "check": "qemu-img",
+                            "ok": True,
+                            "level": "ok",
+                            "detail": "qemu-img version 10",
+                        },
+                    ],
+                }
+
+            def close(self) -> None:
+                return None
+
+        window = MainWindow(FakeBackend(), dark=False)  # type: ignore[arg-type]
+        try:
+            doctor_button = next(
+                button
+                for button in window._nav_buttons
+                if button.text() == strings.NAV_DOCTOR
+            )
+            doctor_button.click()
+            self.assertIs(window.stack.currentWidget(), window.doctor_page)
+            self.assertFalse(window.doctor_page.refresh_button.isEnabled())
+            for _ in range(200):
+                self.app.processEvents()
+                if window.doctor_page.table.rowCount() == 2:
+                    break
+                QTest.qWait(5)
+            self.app.processEvents()
+            self.assertEqual(window.doctor_page.table.rowCount(), 2)
+            self.assertEqual(window.doctor_page.table.item(0, 0).text(), "FAIL")
+            self.assertIn("1 check(s) failed", window.doctor_page.summary.text())
+            self.assertTrue(window.doctor_page.refresh_button.isEnabled())
         finally:
             window.close()
 

@@ -178,6 +178,7 @@ class WindowsUnattendTests(unittest.TestCase):
         self.assertIn("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c", xml)
         self.assertIn("monitor-timeout-ac 0", xml)
         self.assertIn("standby-timeout-ac 0", xml)
+        self.assertIn("powercfg /hibernate off", xml)
         with tempfile.TemporaryDirectory() as tmp:
             image = write_windows_oobe_floppy(
                 tmp,

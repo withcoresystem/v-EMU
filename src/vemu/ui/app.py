@@ -1127,6 +1127,7 @@ class MainWindow(QMainWindow):
         self._load_error: str | None = None
         self.console_windows: dict[str, object] = {}
         self._boot_task = None
+        self._rollback_task = None
         self.mini_console = None
         self._shutting_down = False
         self._nav_buttons: list[QPushButton] = []
@@ -2430,6 +2431,13 @@ class MainWindow(QMainWindow):
     def _remove_seamless_mode(
         self, domain: str, *, forget_password: bool, username: str = ""
     ) -> None:
+        if self._rollback_task is not None:
+            QMessageBox.information(
+                self,
+                "Windows seamless mode",
+                "Seamless removal is already running.",
+            )
+            return
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         self.statusBar().showMessage(
             f"Removing seamless mode for {domain} and restoring checkpoint…"
@@ -2464,7 +2472,14 @@ class MainWindow(QMainWindow):
             )
 
         task.done.connect(done)
+        task.finished.connect(self._rollback_task_finished)
         task.start()
+
+    def _rollback_task_finished(self) -> None:
+        task = self._rollback_task
+        self._rollback_task = None
+        if task is not None:
+            task.deleteLater()
 
     def _open_seamless_manage(self) -> None:
         if self.selected_domain is None:
@@ -2538,7 +2553,6 @@ class MainWindow(QMainWindow):
         self._boot_task = task
 
         def done(_result, error) -> None:
-            self._boot_task = None
             if error is not None:
                 message = str(error)
                 if "Unknown method" in message:
@@ -2554,7 +2568,14 @@ class MainWindow(QMainWindow):
                 notify(title, success)
 
         task.done.connect(done)
+        task.finished.connect(self._boot_task_finished)
         task.start()
+
+    def _boot_task_finished(self) -> None:
+        task = self._boot_task
+        self._boot_task = None
+        if task is not None:
+            task.deleteLater()
 
     def _boot_menu_selected(self) -> None:
         domain = self.selected_domain
@@ -3637,6 +3658,10 @@ class MainWindow(QMainWindow):
         page = self.stack.currentWidget()
         if page is self.vms_page:
             self.refresh()
+        elif page is self.storage_page:
+            self.storage_page.refresh_async()
+        elif page is self.doctor_page:
+            self.doctor_page.refresh_async()
         elif hasattr(page, "refresh"):
             page.refresh()
         elif page is self.settings_page:
@@ -3892,10 +3917,8 @@ class MainWindow(QMainWindow):
         elif label == s.NAV_STORAGE:
             self.stack.setCurrentWidget(self.storage_page)
             self.inspector.hide()
-            self.storage_page.refresh()
-            self.statusBar().showMessage(
-                f"Storage · {len(self.storage_page.locations)} location(s)"
-            )
+            self.storage_page.refresh_async()
+            self.statusBar().showMessage("Storage")
         elif label == s.NAV_NETWORKS:
             self.stack.setCurrentWidget(self.network_page)
             self.inspector.hide()
@@ -3917,7 +3940,7 @@ class MainWindow(QMainWindow):
         elif label == s.NAV_DOCTOR:
             self.stack.setCurrentWidget(self.doctor_page)
             self.inspector.hide()
-            self.doctor_page.refresh()
+            self.doctor_page.refresh_async()
             self.statusBar().showMessage("Doctor")
         elif label == s.NAV_SETTINGS:
             self.stack.setCurrentWidget(self.settings_page)
@@ -4033,6 +4056,16 @@ class MainWindow(QMainWindow):
             if choice != 1:
                 event.ignore()
                 return
+        pending = [
+            widget
+            for widget in QApplication.topLevelWidgets()
+            if widget is not self and widget.isVisible()
+        ]
+        for widget in pending:
+            widget.close()
+        if any(widget.isVisible() for widget in pending):
+            event.ignore()
+            return
         self._save_window_size()
         self._shutting_down = True
         self._mini_timer.stop()
@@ -4052,11 +4085,15 @@ class MainWindow(QMainWindow):
         self.console_windows.clear()
         if hasattr(self, "image_builder_page"):
             self.image_builder_page.shutdown()
-        # VemuDialog windows are independent top-levels, so closing the main
-        # window does not close an open Network map/CLI/snapshot dialog.
-        for widget in QApplication.topLevelWidgets():
-            if widget is not self and widget.isVisible():
-                widget.close()
+        if hasattr(self, "labs_page"):
+            self.labs_page.shutdown()
+        if hasattr(self, "storage_page"):
+            self.storage_page.shutdown()
+        if hasattr(self, "doctor_page"):
+            self.doctor_page.shutdown()
+        for task in (self._boot_task, self._rollback_task):
+            if task is not None and task.isRunning():
+                task.wait()
         self.backend.close()
         super().closeEvent(event)
 

@@ -34,6 +34,11 @@ class DomainTests(unittest.TestCase):
         self.assertEqual(os_element.get("firmware"), "efi")
         self.assertEqual(root.find("os/type").get("arch"), "x86_64")
         self.assertEqual(root.find("clock").get("offset"), "utc")
+        topology = root.find("cpu/topology")
+        self.assertIsNotNone(topology)
+        self.assertEqual(topology.get("sockets"), "1")
+        self.assertEqual(topology.get("cores"), "2")
+        self.assertEqual(topology.get("threads"), "1")
 
         disk = root.find("./devices/disk")
         self.assertIsNotNone(disk)
@@ -141,17 +146,44 @@ class DomainTests(unittest.TestCase):
             "VEMU-847665E5",
         )
 
-    def test_arm64_has_no_smbios_identity(self) -> None:
-        spec = DomainSpec(
-            name="arm1",
-            arch="aarch64",
-            machine="virt",
-            cpu_mode="maximum",
-            disks=[Disk(path="/tmp/x.qcow2")],
-        )
-        root = ET.fromstring(spec.to_xml())
-        self.assertIsNone(root.find("sysinfo"))
-        self.assertIsNone(root.find("os/smbios"))
+    def test_arm_and_riscv_have_smbios_identity(self) -> None:
+        for arch in ("aarch64", "riscv64"):
+            with self.subTest(arch=arch):
+                spec = DomainSpec(
+                    name=f"{arch}-1",
+                    uuid="22222222-3333-4444-5555-666666666666",
+                    arch=arch,
+                    machine="virt",
+                    cpu_mode="maximum",
+                    firmware="efi",
+                    disks=[Disk(path="/tmp/x.qcow2")],
+                )
+                root = ET.fromstring(spec.to_xml())
+                self.assertEqual(root.find("os/smbios").get("mode"), "sysinfo")
+                sysinfo = root.find("sysinfo")
+                self.assertIsNotNone(sysinfo)
+                self.assertEqual(sysinfo.get("type"), "smbios")
+                self.assertEqual(
+                    sysinfo.findtext("./system/entry[@name='manufacturer']"),
+                    "CORESYSTEM VN",
+                )
+                self.assertEqual(
+                    sysinfo.findtext("./system/entry[@name='product']"),
+                    "vEMU",
+                )
+                self.assertEqual(
+                    sysinfo.findtext("./system/entry[@name='version']"),
+                    "1.1",
+                )
+                self.assertEqual(
+                    sysinfo.findtext("./system/entry[@name='serial']"),
+                    "VEMU-22222222",
+                )
+                oem = [
+                    item.text
+                    for item in sysinfo.findall("./oemStrings/entry")
+                ]
+                self.assertIn("ManagedBy=CORESYSTEM VN", oem)
 
     def test_windows_hyperv_and_video_memory(self) -> None:
         spec = DomainSpec(

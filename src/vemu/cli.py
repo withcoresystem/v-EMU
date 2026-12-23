@@ -1688,6 +1688,8 @@ def _cmd_config_disk_add(args: argparse.Namespace) -> int:
         )
         if payload["pending_restart"]:
             print("Note: restart the VM to apply the new disk.")
+        for warning in payload.get("warnings") or []:
+            print(f"Warning: {warning}")
     return 0
 
 
@@ -1715,6 +1717,8 @@ def _cmd_config_disk_remove(args: argparse.Namespace) -> int:
             print("Disk file deleted.")
         if payload["pending_restart"]:
             print("Note: restart the VM to apply the change.")
+        for warning in payload.get("warnings") or []:
+            print(f"Warning: {warning}")
     return 0
 
 
@@ -1751,6 +1755,8 @@ def _cmd_config_disk_resize(args: argparse.Namespace) -> int:
             "Start the VM, then grow the partition and filesystem inside "
             "the guest."
         )
+    for warning in payload.get("warnings") or []:
+        print(f"Warning: {warning}")
     return 0
 
 

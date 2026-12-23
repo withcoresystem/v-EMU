@@ -1,9 +1,9 @@
 """Fixed, product-managed identity exposed to guests through SMBIOS.
 
 This is intentionally not user-configurable. The identity belongs to the vEMU
-product, managed by CORESYSTEM VN, and is applied only to new x86_64 domains
-created by v-EMU. Existing domains and external/Cockpit VMs are left
-untouched.
+product, managed by CORESYSTEM VN, and is applied to new x86_64, aarch64 and
+riscv64 domains created by v-EMU. Existing domains and external/Cockpit VMs
+are left untouched.
 """
 
 from __future__ import annotations

@@ -394,12 +394,22 @@ class LabsPage(QWidget):
         task = _LabTask(operation)
         self._task = task
         task.done.connect(self._operation_done)
-        task.finished.connect(task.deleteLater)
+        task.finished.connect(self._operation_finished)
         task.start()
+
+    def _operation_finished(self) -> None:
+        task = self._task
+        self._task = None
+        if task is not None:
+            task.deleteLater()
+
+    def shutdown(self) -> None:
+        task = self._task
+        if task is not None and task.isRunning():
+            task.wait()
 
     def _operation_done(self, result, error) -> None:
         self._close_progress()
-        self._task = None
         self._set_busy(False)
         if error is not None:
             QMessageBox.critical(

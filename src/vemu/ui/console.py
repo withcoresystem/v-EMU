@@ -1454,13 +1454,16 @@ class ConsoleWindow(QMainWindow):
         worker = _ClipboardWorker(operation, self)
         self._clipboard_workers.add(worker)
 
-        def finished(result, error) -> None:
-            self._clipboard_workers.discard(worker)
-            worker.deleteLater()
+        def done(result, error) -> None:
             if not self._closed:
                 callback(result, error)
 
-        worker.done.connect(finished)
+        def finished() -> None:
+            self._clipboard_workers.discard(worker)
+            worker.deleteLater()
+
+        worker.done.connect(done)
+        worker.finished.connect(finished)
         worker.start()
 
     def _set_clipboard_sync(self, enabled: bool) -> None:
@@ -1832,7 +1835,7 @@ class ConsoleWindow(QMainWindow):
         self._clipboard_sync_timer.stop()
         self._clipboard_retry_timer.stop()
         for worker in list(self._clipboard_workers):
-            worker.wait(5000)
+            worker.wait()
         if self.serial_tab is not None:
             self.serial_tab.stop()
             self.serial_tab.deleteLater()

@@ -59,6 +59,25 @@ def _format_location(location: dict[str, Any]) -> str:
     return "".join(lines)
 
 
+class _StorageListTask(QThread):
+    """Load registered storage locations off the GUI thread."""
+
+    done = Signal(object, object)
+
+    def __init__(self, backend, generation: int = 0) -> None:
+        super().__init__()
+        self._backend = backend
+        self.generation = generation
+
+    def run(self) -> None:
+        try:
+            payload = self._backend.storage_list()
+        except Exception as exc:  # noqa: BLE001 - forwarded to the dialog
+            self.done.emit(None, exc)
+        else:
+            self.done.emit(payload, None)
+
+
 class _StorageAddTask(QThread):
     done = Signal(object, object)
 
@@ -88,6 +107,7 @@ class StorageAddDialog(VemuDialog):
         self.backend = backend
         self._task: _StorageAddTask | None = None
         self._task_mode = "preview"
+        self._accept_after_task = False
         self.setWindowTitle("Add storage location")
         self.resize(680, 520)
 
@@ -182,6 +202,7 @@ class StorageAddDialog(VemuDialog):
         if self._task is not None:
             return
         self._task_mode = "preview" if dry_run else "apply"
+        self._accept_after_task = False
         self.output.setPlainText(
             "Inspecting storage permissions, SELinux labels and free space…\n"
             "Large directory trees can take a moment."
@@ -219,15 +240,33 @@ class StorageAddDialog(VemuDialog):
             return
         self.output.setPlainText(self._payload_text(payload))
         if self._task_mode == "apply":
-            self.accept()
+            self._accept_after_task = True
+            if self._task is None:
+                self._accept_after_task = False
+                self.accept()
 
     def _task_finished(self) -> None:
         QApplication.restoreOverrideCursor()
         self.preview_button.setEnabled(True)
         self.apply_button.setEnabled(True)
-        if self._task is not None:
-            self._task.deleteLater()
+        task = self._task
         self._task = None
+        if task is not None:
+            task.deleteLater()
+        if self._accept_after_task:
+            self._accept_after_task = False
+            self.accept()
+
+    def reject(self) -> None:
+        if self._task is not None:
+            return
+        super().reject()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self._task is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
 
 class StoragePage(QWidget):
@@ -237,6 +276,8 @@ class StoragePage(QWidget):
         super().__init__(parent)
         self.backend = backend
         self.locations: list[dict[str, Any]] = []
+        self._refresh_task: _StorageListTask | None = None
+        self._refresh_generation = 0
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
@@ -259,7 +300,7 @@ class StoragePage(QWidget):
 
         refresh = QPushButton("Refresh")
         refresh.setObjectName("SecondaryButton")
-        refresh.clicked.connect(self.refresh)
+        refresh.clicked.connect(self.refresh_async)
         header.addWidget(refresh)
         layout.addLayout(header)
 
@@ -369,6 +410,57 @@ class StoragePage(QWidget):
     # ------------------------------------------------------------------ data
 
     def refresh(self) -> None:
+        """Refresh synchronously (tests and post-action updates)."""
+        self._refresh_generation += 1
+        self._refresh_now()
+
+    def refresh_async(self) -> None:
+        """Refresh in the background so navigation never waits on the host."""
+        if self._refresh_task is not None:
+            return
+        if not hasattr(self.backend, "storage_list"):
+            self.refresh()
+            return
+        self._refresh_generation += 1
+        generation = self._refresh_generation
+        if not self.locations and self.table.rowCount() == 0:
+            self.table.set_empty_state(
+                "Loading storage locations…",
+                "Checking permissions, SELinux labels and free space.",
+            )
+            self.table.refresh_empty_state(0)
+        task = _StorageListTask(self.backend, generation)
+        self._refresh_task = task
+        task.done.connect(self._refresh_done)
+        task.finished.connect(self._refresh_finished)
+        task.start()
+
+    def _refresh_done(self, payload, error) -> None:
+        task = self.sender()
+        if (
+            not isinstance(task, _StorageListTask)
+            or task.generation != self._refresh_generation
+        ):
+            return
+        if error is not None:
+            self.locations = []
+            self._show_locations_error(str(error))
+            return
+        selected = self._selected_path()
+        self.locations = list(payload or [])
+        self._render_locations(selected)
+        self.status.emit(
+            f"Storage · {len(self.locations)} location(s)"
+        )
+
+    def _refresh_finished(self) -> None:
+        task = self.sender()
+        if task is self._refresh_task:
+            self._refresh_task = None
+        if isinstance(task, _StorageListTask):
+            task.deleteLater()
+
+    def _refresh_now(self) -> None:
         if not hasattr(self.backend, "storage_list"):
             self.locations = []
             self.details.setText(
@@ -388,20 +480,26 @@ class StoragePage(QWidget):
             return
         selected = self._selected_path()
         try:
-            self.locations = self.backend.storage_list()
+            locations = self.backend.storage_list()
         except VemuError as exc:
             self.locations = []
-            self.details.setText(str(exc))
-            self.fix_button.setEnabled(False)
-            self.clean_button.setEnabled(False)
-            self.remove_button.setEnabled(False)
-            self.table.setRowCount(0)
-            self.table.set_empty_state(
-                "Cannot load storage locations", str(exc)
-            )
-            self.table.refresh_empty_state(0)
+            self._show_locations_error(str(exc))
             return
+        self.locations = list(locations or [])
+        self._render_locations(selected)
 
+    def _show_locations_error(self, message: str) -> None:
+        self.details.setText(message)
+        self.fix_button.setEnabled(False)
+        self.clean_button.setEnabled(False)
+        self.remove_button.setEnabled(False)
+        self.table.setRowCount(0)
+        self.table.set_empty_state(
+            "Cannot load storage locations", message
+        )
+        self.table.refresh_empty_state(0)
+
+    def _render_locations(self, selected: str | None) -> None:
         self.table.setRowCount(0)
         for location in self.locations:
             row = self.table.rowCount()
@@ -434,6 +532,11 @@ class StoragePage(QWidget):
         self.table.refresh_empty_state()
         if selected:
             self._select_path(selected)
+
+    def shutdown(self) -> None:
+        task = self._refresh_task
+        if task is not None and task.isRunning():
+            task.wait()
 
     def _selected_path(self) -> str | None:
         rows = self.table.selectionModel().selectedRows()

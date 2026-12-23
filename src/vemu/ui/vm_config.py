@@ -884,12 +884,16 @@ class VmConfigDialog(VemuDialog):
         self._reload_disks()
         if payload.get("changed"):
             where = "live" if payload.get("live") else "for the next start"
-            QMessageBox.information(
-                self,
-                "Disk expanded",
+            message = (
                 f"{payload['disk']['target']} is now {size} GB ({where}). "
-                "Grow the partition and filesystem inside the guest.",
+                "Grow the partition and filesystem inside the guest."
             )
+            warnings = [
+                str(item) for item in payload.get("warnings") or []
+            ]
+            if warnings:
+                message += "\n\n" + "\n\n".join(warnings)
+            QMessageBox.information(self, "Disk expanded", message)
 
     def _change_media(self) -> None:
         row = self.disks.currentRow()
@@ -1443,6 +1447,7 @@ class VmConfigDialog(VemuDialog):
             QApplication.restoreOverrideCursor()
             self.save_button.setEnabled(True)
         created: list[str] = []
+        disk_warnings: list[str] = []
         for pending in self._pending_disks:
             try:
                 payload = self.backend.vm_disk_add(
@@ -1472,9 +1477,12 @@ class VmConfigDialog(VemuDialog):
                 QMessageBox.critical(self, "Cannot add disk", message)
                 return
             created.append(str(payload["disk"]["source"]))
+            disk_warnings.extend(
+                str(item) for item in payload.get("warnings") or []
+            )
         if created:
             self._pending_disks.clear()
-        warnings = self.updated.get("warnings") or []
+        warnings = list(self.updated.get("warnings") or []) + disk_warnings
         if warnings:
             QMessageBox.warning(
                 self, "Hardware saved", "\n\n".join(str(item) for item in warnings)

@@ -531,12 +531,24 @@ class VirtioFsDialog(VemuDialog):
 
     def _share_task_finished(self) -> None:
         self.busy_label.hide()
-        if self._task is not None:
-            self._task.deleteLater()
+        task = self._task
         self._task = None
+        if task is not None:
+            task.deleteLater()
         self._task_done_callback = None
         self.refresh()
         self._selection()
+
+    def reject(self) -> None:
+        if self._task is not None:
+            return
+        super().reject()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self._task is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def _mount(self) -> None:
         share = self._selected_share()

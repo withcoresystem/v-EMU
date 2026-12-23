@@ -384,6 +384,39 @@ def _ensure_controller(devices: ET.Element, bus: str) -> None:
             ET.SubElement(controller, "serial").text = "VEMU-NVME-0"
 
 
+def _set_vcpu_topology(cpu: ET.Element, maximum: int) -> None:
+    """Expose all vCPUs as cores in one socket.
+
+    Libvirt defaults an unspecified topology to one socket per vCPU. Desktop
+    Windows editions limit the number of physical sockets (1 for Home, 2 for
+    Pro), so a 6-vCPU guest on the default topology looks like only 2 CPUs to
+    Windows even though QEMU has 6 vCPUs online.
+    """
+    topology = cpu.find("topology")
+    if topology is None:
+        topology = ET.SubElement(cpu, "topology")
+    topology.attrib.clear()
+    topology.set("sockets", "1")
+    topology.set("cores", str(maximum))
+    topology.set("threads", "1")
+
+
+def vcpu_topology_matches(xml: str, vcpus: int) -> bool:
+    """Return whether the domain XML exposes ``vcpus`` in one socket."""
+    root = ET.fromstring(xml)
+    cpu = root.find("cpu")
+    topology = cpu.find("topology") if cpu is not None else None
+    if topology is None:
+        return False
+    try:
+        sockets = int(topology.get("sockets") or 1)
+        cores = int(topology.get("cores") or 0)
+        threads = int(topology.get("threads") or 1)
+    except ValueError:
+        return False
+    return sockets == 1 and cores == vcpus and threads == 1
+
+
 def apply_config(
     xml: str,
     *,
@@ -451,6 +484,10 @@ def apply_config(
             vcpu.set("current", str(vcpus))
         else:
             vcpu.attrib.pop("current", None)
+        cpu = root.find("cpu")
+        if cpu is None:
+            cpu = ET.SubElement(root, "cpu")
+        _set_vcpu_topology(cpu, maximum)
     if cpu_mode is not None:
         if cpu_mode not in CPU_MODES:
             raise ValidationError(f"Unsupported CPU mode: {cpu_mode}")

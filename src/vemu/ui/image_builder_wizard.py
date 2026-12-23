@@ -78,7 +78,8 @@ class PreflightWorker(QThread):
 
     def stop(self) -> None:
         self.cancel.set()
-        self.wait(4000)
+        if self.isRunning():
+            self.wait()
 
 
 class BuildWizardDialog(VemuDialog):
@@ -494,6 +495,7 @@ class BuildWizardDialog(VemuDialog):
         self._preflight_worker = None
         if worker is not None:
             worker.stop()
+            worker.deleteLater()
 
     def _run_preflight(self) -> None:
         if self.blueprint is None or self._preflight_worker is not None:
@@ -526,7 +528,7 @@ class BuildWizardDialog(VemuDialog):
         )
         worker.done.connect(self._preflight_done)
         worker.failed.connect(self._preflight_failed)
-        worker.finished.connect(worker.deleteLater)
+        worker.finished.connect(self._preflight_finished)
         self._preflight_worker = worker
         self._sync_navigation()
         worker.start()
@@ -535,7 +537,6 @@ class BuildWizardDialog(VemuDialog):
         worker = self._preflight_worker
         if worker is None or self.sender() is not worker:
             return
-        self._preflight_worker = None
         self.preflight = result
         self._render_preflight()
         self._sync_navigation()
@@ -544,11 +545,18 @@ class BuildWizardDialog(VemuDialog):
         worker = self._preflight_worker
         if worker is None or self.sender() is not worker:
             return
-        self._preflight_worker = None
         self.preflight = None
         self._clear_checks()
         self.preflight_summary.setText("Preflight failed.")
         self.preflight_note.setText(message)
+        self._sync_navigation()
+
+    def _preflight_finished(self) -> None:
+        worker = self.sender()
+        if worker is self._preflight_worker:
+            self._preflight_worker = None
+        if worker is not None:
+            worker.deleteLater()
         self._sync_navigation()
 
     def done(self, result: int) -> None:

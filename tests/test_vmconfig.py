@@ -363,11 +363,19 @@ class VmConfigTests(unittest.TestCase):
         root = ET.fromstring(stopped)
         self.assertEqual(root.findtext("vcpu"), "6")
         self.assertEqual(root.find("vcpu").get("current"), "2")
+        topology = root.find("cpu/topology")
+        self.assertEqual(topology.get("sockets"), "1")
+        self.assertEqual(topology.get("cores"), "6")
+        self.assertEqual(topology.get("threads"), "1")
 
         static_xml = apply_config(XML, vcpus=3)
         static_root = ET.fromstring(static_xml)
         self.assertEqual(static_root.findtext("vcpu"), "3")
         self.assertIsNone(static_root.find("vcpu").get("current"))
+        topology = static_root.find("cpu/topology")
+        self.assertEqual(topology.get("sockets"), "1")
+        self.assertEqual(topology.get("cores"), "3")
+        self.assertEqual(topology.get("threads"), "1")
 
         with self.assertRaises(ValidationError):
             apply_config(XML, vcpus=4, vcpus_max=2)
@@ -378,6 +386,11 @@ class VmConfigTests(unittest.TestCase):
         header = XML.replace(
             "<vcpu placement='static'>2</vcpu>",
             "<vcpu placement='static' current='2'>4</vcpu>",
+        ).replace(
+            "<cpu mode='host-passthrough'/>",
+            "<cpu mode='host-passthrough'>"
+            "<topology sockets='1' cores='4' threads='1'/>"
+            "</cpu>",
         )
         calls: list[int] = []
 
@@ -466,6 +479,52 @@ class VmConfigTests(unittest.TestCase):
             any("above the boot maximum" in item for item in result["warnings"])
         )
         self.assertEqual(result["config"]["vcpus_max"], 4)
+
+    def test_vcpu_legacy_topology_requires_restart(self) -> None:
+        header = XML.replace(
+            "<vcpu placement='static'>2</vcpu>",
+            "<vcpu placement='static' current='2'>6</vcpu>",
+        )
+        calls: list[int] = []
+
+        class FakeBackend:
+            def __init__(self) -> None:
+                self.xml = header
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def info(self, name):
+                return SimpleNamespace(state="running")
+
+            def config_xml(self, name):
+                return self.xml
+
+            def redefine_domain(self, name, xml):
+                self.xml = xml
+                return SimpleNamespace(name=name)
+
+            def set_vcpus_live(self, name, vcpus):
+                calls.append(vcpus)
+
+        backend = FakeBackend()
+        with mock.patch(
+            "vemu.service.LibvirtBackend", return_value=backend
+        ):
+            result = service.vm_config_update("vm1", vcpus=4)
+        self.assertEqual(calls, [])
+        self.assertFalse(result["live_vcpus"])
+        self.assertTrue(result["pending_restart"])
+        self.assertTrue(
+            any("single socket" in item for item in result["warnings"])
+        )
+        topology = ET.fromstring(backend.xml).find("cpu/topology")
+        self.assertEqual(topology.get("sockets"), "1")
+        self.assertEqual(topology.get("cores"), "6")
+        self.assertEqual(topology.get("threads"), "1")
 
     def test_service_autostart(self) -> None:
         from vemu.backend import DomainInfo
@@ -873,6 +932,22 @@ class VmConfigTests(unittest.TestCase):
         self.assertEqual(calls[3][3], True)
         self.assertEqual(len(listed["cdroms"]), 1)
         self.assertEqual(listed["cdroms"][0]["target"], "sda")
+
+    def test_disk_guest_warning_for_windows_fast_startup(self) -> None:
+        windows_xml = XML.replace(
+            "<os>",
+            "<metadata xmlns:vemu='https://vemu.local/management'>"
+            '<vemu:management managed_by="v-EMU (full)" os_type="windows"/>'
+            "</metadata><os>",
+            1,
+        )
+        self.assertEqual(
+            service._disk_guest_warnings(parse_config(XML)), []
+        )
+        warnings = service._disk_guest_warnings(parse_config(windows_xml))
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("Fast Startup", warnings[0])
+        self.assertIn("powercfg /h off", warnings[0])
 
     def test_service_disk_resize(self) -> None:
         import shutil

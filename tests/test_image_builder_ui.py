@@ -350,6 +350,25 @@ class ImageBuilderPageTests(unittest.TestCase):
         page.set_theme(False)
         self.assertFalse(page.dark)
 
+    def test_refresh_uses_cached_host_and_recheck_refreshes(self) -> None:
+        adapter = RealImageBuilderAdapter()
+        with mock.patch(
+            "vemu.imagebuilder._tool_path",
+            side_effect=lambda name: f"/usr/bin/{name}",
+        ), mock.patch.object(
+            adapter, "_version", return_value="92.0.0"
+        ) as version:
+            page = ImageBuilderPage(adapter=adapter)
+            try:
+                self.assertEqual(version.call_count, 1)
+                page.refresh()
+                page.set_theme(False)
+                self.assertEqual(version.call_count, 1)
+                page._recheck_host()
+                self.assertEqual(version.call_count, 2)
+            finally:
+                page.shutdown()
+
     def test_wizard_fake_preflight_and_build(self) -> None:
         adapter = FakeImageBuilderAdapter()
         record = adapter.import_blueprint(self.blueprint)

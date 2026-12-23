@@ -37,7 +37,7 @@ if [[ -r /etc/os-release ]]; then
     case " ${ID:-} ${ID_LIKE:-} " in
         *fedora*|*rhel*|*centos*|*rocky*|*almalinux*) ;;
         *)
-            echo "v-EMU 0.5.0 supports Fedora and RHEL-family hosts only." >&2
+            echo "v-EMU 0.6.0 supports Fedora and RHEL-family hosts only." >&2
             echo "Detected: ${PRETTY_NAME:-unknown}" >&2
             echo "Use the 0.3.1 broad release on other host families." >&2
             exit 1

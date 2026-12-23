@@ -152,6 +152,7 @@ from .vmconfig import (
     remove_virtiofs_shares,
     set_cdrom_media,
     set_management_metadata,
+    vcpu_topology_matches,
 )
 
 
@@ -3608,6 +3609,7 @@ def vm_config_update(
         if vcpus is None and vcpus_max is not None:
             vcpus = int(before.get("vcpus") or 1)
         vcpu_ceiling: int | None = None
+        topology_changed = False
         if vcpus is not None:
             if vcpus_max is not None:
                 vcpu_ceiling = max(vcpus_max, vcpus)
@@ -3620,25 +3622,49 @@ def vm_config_update(
                     "The vCPU boot maximum must not be lower than the "
                     "current count."
                 )
+            topology_changed = info.state == "running" and not (
+                vcpu_topology_matches(before_xml, vcpu_ceiling)
+            )
+            topology_warned = False
             if (
                 info.state == "running"
                 and vcpus != before.get("vcpus")
             ):
                 if vcpus <= before_vcpu_max:
-                    try:
-                        backend.set_vcpus_live(domain, vcpus)
-                        live_vcpus = True
-                    except VemuError as exc:
+                    if topology_changed:
                         warnings.append(
-                            f"{exc} The new value is saved for the next "
+                            "The vCPU topology was updated to a single "
+                            "socket; restart the VM so the guest can see all "
+                            "vCPUs (desktop Windows limits the number of CPU "
+                            "sockets). The new value is saved for the next "
                             "start."
                         )
+                        topology_warned = True
+                    else:
+                        try:
+                            backend.set_vcpus_live(domain, vcpus)
+                            live_vcpus = True
+                        except VemuError as exc:
+                            warnings.append(
+                                f"{exc} The new value is saved for the next "
+                                "start."
+                            )
                 else:
                     warnings.append(
                         "Live vCPU increase above the boot maximum "
                         f"({before_vcpu_max}) needs a restart. The new value "
                         "is saved for the next start."
                     )
+            if (
+                info.state == "running"
+                and topology_changed
+                and not topology_warned
+            ):
+                warnings.append(
+                    "The vCPU topology was updated to a single socket; "
+                    "restart the VM so the guest can see all vCPUs "
+                    "(desktop Windows limits the number of CPU sockets)."
+                )
         if memory_mib is not None:
             if info.state == "running" and memory_mib != before_current:
                 if memory_mib <= before_max:
@@ -3703,6 +3729,8 @@ def vm_config_update(
                 or (live_vcpus and change.startswith("vcpus"))
                 for change in changes
             )
+        if info.state == "running" and topology_changed:
+            pending_restart = True
         return {
             "config": after,
             "changes": changes,
@@ -3712,6 +3740,20 @@ def vm_config_update(
             "live_vcpus": live_vcpus,
             "warnings": warnings,
         }
+
+
+WINDOWS_DISK_RESTART_WARNING = (
+    "Windows Fast Startup can resume the previous hibernated session after a "
+    "VM stop/start and hide a new or resized disk. Use Restart inside Windows "
+    "(or disable Fast Startup with 'powercfg /h off') so Windows re-enumerates "
+    "the disk."
+)
+
+
+def _disk_guest_warnings(config: dict[str, Any]) -> list[str]:
+    if config.get("os_type") == "windows":
+        return [WINDOWS_DISK_RESTART_WARNING]
+    return []
 
 
 def vm_disk_add(
@@ -3833,6 +3875,7 @@ def vm_disk_add(
                     os.chmod(disk_path, 0o444)
                 except OSError:
                     pass
+            config = parse_config(updated)
             return {
                 "disk": {
                     "source": active_path,
@@ -3842,9 +3885,10 @@ def vm_disk_add(
                     "format": format,
                     "size_gb": size_gb,
                 },
-                "config": parse_config(updated),
+                "config": config,
                 "state": info.state,
                 "pending_restart": info.state == "running",
+                "warnings": _disk_guest_warnings(config),
             }
     except Exception:
         if created_file:
@@ -3939,13 +3983,15 @@ def vm_disk_remove(
             for path in paths:
                 path.unlink(missing_ok=True)
                 deleted_files.append(str(path))
+        config = parse_config(updated)
         return {
             "disk": removed,
-            "config": parse_config(updated),
+            "config": config,
             "file_deleted": delete_file,
             "deleted_files": deleted_files,
             "state": info.state,
             "pending_restart": info.state == "running",
+            "warnings": _disk_guest_warnings(config),
         }
 
 
@@ -4012,6 +4058,7 @@ def vm_disk_resize(
                 "live": info.state == "running",
                 "pending_restart": False,
                 "changed": False,
+                "warnings": _disk_guest_warnings(config),
             }
         if info.state == "running":
             backend.block_resize(domain, disk["target"], new_bytes)
@@ -4041,6 +4088,7 @@ def vm_disk_resize(
         "live": live,
         "pending_restart": False,
         "changed": True,
+        "warnings": _disk_guest_warnings(config),
     }
 
 

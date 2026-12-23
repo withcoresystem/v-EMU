@@ -501,6 +501,7 @@ class RealImageBuilderAdapter(FakeImageBuilderAdapter):
         self._catalog_cache: list[dict[str, str]] | None = None
         self._metadata = metadata
         self._engine_version: str | None = None
+        self._host_status_cache: HostStatus | None = None
         if repo_dir is None:
             repo_dir = os.environ.get("VEMU_IMAGE_BUILDER_REPO_DIR")
         if not repo_dir:
@@ -510,12 +511,19 @@ class RealImageBuilderAdapter(FakeImageBuilderAdapter):
         self.repo_dir = str(repo_dir) if repo_dir else None
 
     def host_status(self) -> HostStatus:
+        """Return cached host tool status; cheap on navigation and paint."""
+        if self._host_status_cache is not None:
+            return self._host_status_cache
+        return self.refresh_host_status()
+
+    def refresh_host_status(self) -> HostStatus:
+        """Re-run host/tool detection and cache the result."""
         host = _host_name()
         missing = [
             tool for tool in REQUIRED_TOOLS if _tool_path(tool) is None
         ]
         if missing:
-            return HostStatus(
+            status = HostStatus(
                 ready=False,
                 summary=f"{host} · missing {', '.join(missing)}",
                 detail=(
@@ -523,12 +531,15 @@ class RealImageBuilderAdapter(FakeImageBuilderAdapter):
                     "qemu-img, rpm and dnf."
                 ),
             )
-        executable = shutil.which("image-builder") or "image-builder"
-        return HostStatus(
-            ready=True,
-            summary=f"{host} · image-builder {self._version(executable)}",
-            detail=executable,
-        )
+        else:
+            executable = shutil.which("image-builder") or "image-builder"
+            status = HostStatus(
+                ready=True,
+                summary=f"{host} · image-builder {self._version(executable)}",
+                detail=executable,
+            )
+        self._host_status_cache = status
+        return status
 
     def catalog(self, *, refresh: bool = False) -> list[dict[str, str]]:
         """List image-builder's buildable distros, arches and image types."""
@@ -630,6 +641,35 @@ class RealImageBuilderAdapter(FakeImageBuilderAdapter):
 
     @staticmethod
     def _version(executable: str) -> str:
+        if (
+            Path(executable).parent == Path("/usr/bin")
+            and Path(executable).name == "image-builder"
+        ):
+            # image-builder's version subcommand takes ~0.37 s to start.
+            # On Fedora/RHEL-family hosts the package database returns the
+            # same value in ~15 ms without loading the tool.
+            try:
+                rpm = subprocess.run(
+                    [
+                        "rpm",
+                        "-q",
+                        "--qf",
+                        "%{VERSION}\n",
+                        "image-builder",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=2,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            else:
+                if rpm.returncode == 0:
+                    lines = rpm.stdout.strip().splitlines()
+                    if lines and re.fullmatch(
+                        r"[0-9]+(?:\.[0-9]+)*", lines[0].strip()
+                    ):
+                        return lines[0].strip()
         for flag in ("version", "--version"):
             try:
                 result = subprocess.run(

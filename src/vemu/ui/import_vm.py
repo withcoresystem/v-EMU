@@ -69,6 +69,7 @@ class ImportVmDialog(VemuDialog):
         self.created: dict[str, Any] | None = None
         self._plan_task: _Task | None = None
         self._import_task: _Task | None = None
+        self._accept_after_import = False
         self._networks: list[dict[str, Any]] = []
 
         title_text = (
@@ -399,10 +400,16 @@ class ImportVmDialog(VemuDialog):
         )
         self._plan_task = task
         task.done.connect(self._plan_done)
+        task.finished.connect(self._plan_finished)
         task.start()
 
-    def _plan_done(self, result, error) -> None:
+    def _plan_finished(self) -> None:
+        task = self._plan_task
         self._plan_task = None
+        if task is not None:
+            task.deleteLater()
+
+    def _plan_done(self, result, error) -> None:
         self.progress.hide()
         self.estimate_button.setEnabled(True)
         if error is not None:
@@ -568,10 +575,22 @@ class ImportVmDialog(VemuDialog):
         )
         self._import_task = task
         task.done.connect(self._import_done)
+        task.finished.connect(self._import_finished)
         task.start()
 
-    def _import_done(self, result, error) -> None:
+    def _import_finished(self) -> None:
+        task = self._import_task
         self._import_task = None
+        if task is not None:
+            task.deleteLater()
+        self._maybe_accept_import()
+
+    def _maybe_accept_import(self) -> None:
+        if self._accept_after_import and self._import_task is None:
+            self._accept_after_import = False
+            self.accept()
+
+    def _import_done(self, result, error) -> None:
         self.progress.hide()
         if error is not None:
             self._set_controls(True)
@@ -589,7 +608,8 @@ class ImportVmDialog(VemuDialog):
             "boot, licensing and feature support are not guaranteed."
         )
         QMessageBox.information(self, "Import complete", "\n".join(lines))
-        self.accept()
+        self._accept_after_import = True
+        self._maybe_accept_import()
 
     def _set_controls(self, enabled: bool) -> None:
         for widget in (
@@ -623,3 +643,9 @@ class ImportVmDialog(VemuDialog):
         if self._import_task is not None or self._plan_task is not None:
             return
         super().reject()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self._import_task is not None or self._plan_task is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)

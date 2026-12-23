@@ -76,6 +76,7 @@ class MigrateDialog(VemuDialog):
         self.result: dict[str, Any] | None = None
         self._estimate_task: _Task | None = None
         self._migrate_task: _Task | None = None
+        self._accept_after_migrate = False
 
         self.setWindowTitle(f"Migrate to v-EMU · {domain_name}")
         self.resize(820, 660)
@@ -228,10 +229,16 @@ class MigrateDialog(VemuDialog):
         )
         self._estimate_task = task
         task.done.connect(self._estimate_done)
+        task.finished.connect(self._estimate_finished)
         task.start()
 
-    def _estimate_done(self, result, error) -> None:
+    def _estimate_finished(self) -> None:
+        task = self._estimate_task
         self._estimate_task = None
+        if task is not None:
+            task.deleteLater()
+
+    def _estimate_done(self, result, error) -> None:
         self.progress.hide()
         self.new_firmware_check.setEnabled(True)
         self.import_check.setEnabled(True)
@@ -387,10 +394,22 @@ class MigrateDialog(VemuDialog):
         )
         self._migrate_task = task
         task.done.connect(self._migrate_done)
+        task.finished.connect(self._migrate_finished)
         task.start()
 
-    def _migrate_done(self, result, error) -> None:
+    def _migrate_finished(self) -> None:
+        task = self._migrate_task
         self._migrate_task = None
+        if task is not None:
+            task.deleteLater()
+        self._maybe_accept_migrate()
+
+    def _maybe_accept_migrate(self) -> None:
+        if self._accept_after_migrate and self._migrate_task is None:
+            self._accept_after_migrate = False
+            self.accept()
+
+    def _migrate_done(self, result, error) -> None:
         self.progress.hide()
         if error is not None:
             self._set_controls(True)
@@ -419,7 +438,8 @@ class MigrateDialog(VemuDialog):
         lines.append("")
         lines.append("Old disks were kept. Verify the VM before deleting them.")
         QMessageBox.information(self, "Migration complete", "\n".join(lines))
-        self.accept()
+        self._accept_after_migrate = True
+        self._maybe_accept_migrate()
 
     def _set_controls(self, enabled: bool) -> None:
         self.table.setEnabled(enabled)
@@ -436,3 +456,9 @@ class MigrateDialog(VemuDialog):
         if self._estimate_task is not None:
             return
         super().reject()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if self._migrate_task is not None or self._estimate_task is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)
